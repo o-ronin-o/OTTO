@@ -1,0 +1,13 @@
+{
+  "dataset_version": "fleet-v0.2",
+  "seed": 42,
+  "ved": {"raw_dir": "data/ved", "static_file": "VED_Static_Data_ICE&HEV.xlsx", "max_weeks": null, "daynum_origin": "2017-11-01"},
+  "weather": {"station_csv": "data/weather/72537.csv.gz"},
+  "selection": {"n_cars": null, "min_trip_seconds": 60, "max_interp_gap_s": 5, "min_trips": 15, "min_drive_hours": 5},
+  "allocation": {"healthy_frac": 0.3, "n_folds": 5, "exp_shape_frac": 0.3},
+  "fault_progression": {
+    "km": {"onset": [0, 400], "ramp": [100, 400]},
+    "days": {"onset": [0, 240], "ramp": [30, 150]}
+  },
+  "window_seconds": 300
+}
