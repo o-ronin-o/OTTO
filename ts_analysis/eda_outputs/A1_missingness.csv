@@ -1,0 +1,41 @@
+,frac_missing,dtype,why
+days_to_dtc,0.5775036582548199,float64,label — NaN before fault exists
+km_to_dtc,0.5775036582548199,float64,
+lon,0.05397958223157823,float64,
+lat,0.05397958223157823,float64,
+dt_s,1.1409761621555322e-05,float64,label — NaN before fault exists
+oat_c,0.0,float64,
+precip_mm_h,0.0,float64,
+rel_humidity_pct,0.0,float64,
+rpm,0.0,float64,
+speed_kmh,0.0,float64,
+split,0.0,object,
+stft_pct,0.0,float64,
+t_car_s,0.0,float64,
+timestamp,0.0,datetime64[ns],
+tire_fl_kpa,0.0,float64,
+tire_fr_kpa,0.0,float64,
+tire_rl_kpa,0.0,float64,
+tire_rr_kpa,0.0,float64,
+trip_id,0.0,object,
+v_batt,0.0,float64,
+veh_id,0.0,int64,
+odo_km,0.0,float64,
+maf_gs,0.0,float64,
+maintenance_event,0.0,object,
+hidden_batt_health,0.0,float64,
+dtc_censored,0.0,int8,GPS not logged by VED
+dtc_code,0.0,object,GPS not logged by VED
+ect_c,0.0,float64,first row of each trip
+fault_level,0.0,float64,
+fault_type,0.0,object,
+fuel_lph,0.0,float64,
+hidden_batt_soc,0.0,float64,label — NaN before fault exists
+ltft_pct,0.0,float64,
+hidden_coolant_true_c,0.0,float64,
+hidden_pad_front_mm,0.0,float64,
+hidden_pad_rear_mm,0.0,float64,
+is_nuisance_event,0.0,int8,
+is_sensor_fault,0.0,int8,
+load_pct,0.0,float64,
+wind_kmh,0.0,float64,
