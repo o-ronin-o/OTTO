@@ -1,5 +1,8 @@
 # External data used to check OTTO
 
+Plain-language descriptions of every dataset (what it is, how it was recorded, what we used it for, what to watch out
+for), including OTTO's own sample-v0.1 / fleet-v0.2 / fleet-v0.3, are in `FINAL_REPORT.md` section 3.
+
 Download: `python -m validation.fetch_data` (saves into `validation/data/external/`, which git ignores).
 Loaders: `validation/datasets.py`. Every dataset is read straight from its zip and turned into the same table
 (speed, rpm, airflow, coolant, voltage, fuel trims, ...).

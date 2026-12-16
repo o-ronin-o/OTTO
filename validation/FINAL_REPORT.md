@@ -1,6 +1,6 @@
 # OTTO validation: final report
 
-Branch: `validation`. Everything here can be rerun with `python -m validation.run_all` (see section 11).
+Branch: `validation`. Everything here can be rerun with `python -m validation.run_all` (see section 12).
 
 ---
 
@@ -14,20 +14,25 @@ real OBD dongle? Is it good enough to show a combustion-engine professor?
 - Measured reference numbers on them, compared OTTO against those numbers, and fixed what did not match.
 - Fixed several bugs, added 3 test layers, and built a new, larger dataset, **fleet-v0.3**.
 
-**Headline numbers (old fleet-v0.2 vs new fleet-v0.3):**
+**Headline numbers (the original sample-v0.1, the team's fleet-v0.2 and the new fleet-v0.3):**
 
-| What is measured | Real cars | v0.2 | v0.3 |
-|---|---|---|---|
-| Fleet checks passed (of 15 with a target) | — | 9 PASS, 2 WARN, 4 FAIL | 14 PASS, 1 WARN, 0 FAIL |
-| Voltage wobble inside a trip (V) | 0.06–0.25 | 0.02 (FAIL) | 0.072 (PASS) |
-| Voltage change per °C (V) | −0.016 to −0.005 | +0.0007 (FAIL) | -0.0108 (PASS) |
-| Healthy cars with a false engine code | ≤ 5 % | 11.4 % (FAIL) | 4.5 % (PASS) |
-| Healthy cars with a false weak-battery warning | ≤ 5 % | 29.5 % (FAIL) | 5.7 % (WARN; was 72.7 % before the battery fix) |
-| Coolant model error on held-out real cold starts (carOBD / Opel / Kia, °C) | — | 4.1 / 6.4 / 8.5 | 2.3 / 3.3 / 3.5 |
-| Fuel trim needed for a full vacuum leak (35 % of idle air) | +35–60 % (LiU bench, 4–6 mm hole) | +35 % (formula bug) | +54 % |
-| "Can a classifier tell OTTO from a real car?" Unpaired AUC on held-out trips, voltage / coolant (0.5 = can't) | same car: 0.45 / 0.59; other real cars: 1.00 | paired 1.00 / 0.93 (unpaired not measured) | **0.39 / 0.80** (copied real texture) |
-| Before a fault starts, can a model guess which car will get it? AUC | 0.5 ideal | 0.45 | 0.53 |
-| Anomaly-first detector (own-car baseline): fault episodes caught / false alarms per 1000 healthy hours | — | 38.5 % / 8.7 (8 faults) | 41.3 % / 12.8 (9 faults, twice the cars) |
+| What is measured | Real cars | v0.1 (8 cars) | v0.2 | v0.3 |
+|---|---|---|---|---|
+| Fleet checks passed (of the checks with a target) | — | 9 PASS, 2 WARN, 2 FAIL (only 1 healthy car; 2 checks had too few trips) | 9 PASS, 2 WARN, 4 FAIL | 14 PASS, 1 WARN, 0 FAIL |
+| Voltage wobble inside a trip (V) | 0.06–0.25 | 0.02 (FAIL) | 0.02 (FAIL) | 0.072 (PASS) |
+| Voltage change per °C (V) | −0.016 to −0.005 | −0.002 (FAIL) | +0.0007 (FAIL) | −0.0107 (PASS) |
+| Voltage boost just after the start (V) | 0.05–0.45 | 0.0 (WARN) | 0.0 (WARN) | 0.255 (PASS) |
+| Looks like a real logger: share of seconds the voltage reading stays the same | 84 % (carOBD dongle) | 14 % | 14 % | 85 % |
+| Healthy cars with a false engine code | ≤ 5 % | can't tell (1 healthy car) | 11.4 % (FAIL) | 4.5 % (PASS) |
+| Healthy cars with a false weak-battery warning | ≤ 5 % | can't tell (1 healthy car) | 29.5 % (FAIL) | 5.7 % (WARN; was 72.7 % before the battery fix) |
+| Coolant model error on held-out real cold starts (carOBD / Opel / Kia, °C) | — | not measured | 4.1 / 6.4 / 8.5 | 2.3 / 3.3 / 3.5 |
+| Fuel trim needed for a full vacuum leak (35 % of idle air) | +35–60 % (LiU bench, 4–6 mm hole) | not checked | +35 % (formula bug) | +54 % |
+| Lean-code rule (P0171) | GM: ≥ +29 % for 35 s, 2 trips | +25 % for 60 s, 1 trip | +25 % for 60 s, 1 trip | GM rule |
+| "Can a classifier tell OTTO from a real car?" Unpaired AUC on held-out trips, voltage / coolant (0.5 = can't) | same car: 0.45 / 0.59; other real cars: 1.00 | not measured | paired 1.00 / 0.93 (unpaired not measured) | **0.39 / 0.80** (copied real texture) |
+| Before a fault starts, can a model guess which car will get it? AUC | 0.5 ideal | too few cars | 0.45 | 0.53 |
+| Anomaly-first detector (own-car baseline): fault episodes caught / false alarms per 1000 healthy hours | — | too few cars | 38.5 % / 8.7 (8 faults) | 41.3 % / 12.8 (9 faults, twice the cars) |
+
+v0.1 is compared in detail in section 7.7.
 
 **Honest bottom line:**
 - The physics is now backed by real numbers almost everywhere.
@@ -35,6 +40,10 @@ real OBD dongle? Is it good enough to show a combustion-engine professor?
   1. OTTO voltage is now as hard to tell from the real car as the real car is from itself. Coolant can still be
      told apart, through its early warm-up and its overshoot. That needs a two-part coolant model (7.4).
   2. Some fault strengths are my estimates, not measurements. Section 9 lists what to ask the professor.
+- **Compared with the very first sample (v0.1),** voltage went from the weakest signal to one that matches a real
+  dongle, and false alarms can now actually be measured (7.7).
+- **Next:** make OTTO produce only what a dongle can read, and run the detector on real healthy dongle logs
+  (section 11).
 
 ---
 
@@ -58,24 +67,146 @@ Each step was planned in writing before any code was changed:
 7. **Extended the data:** 296 cars instead of 148, a 9th fault, dongle emulation, and saved inputs for
    reproducibility.
 8. **Tried an anomaly-first detector** on the fleet and on the real engine bench.
-9. **Wrote this report.**
+9. **Measured the real-vs-real floor and copied real sensor noise** into OTTO (section 7.4).
+10. **Compared with the original sample-v0.1** using the same scorecard (section 7.7).
+11. **Listed what is still needed to hold up against real dongle readings** (section 11).
+12. **Wrote this report.**
 
 ---
 
-## 3. Data found (details and links in `DATASETS.md`)
+## 3. Datasets used
 
-| Data | Real? | What it gave us |
-|---|---|---|
-| VED (our base, 383 cars, USA) | real driving | the driving of every OTTO car |
-| carOBD (Toyota Etios, Brazil, 129 trips) | real dongle | voltage noise, start dips, warm-up, healthy trims. Our main "real dongle" reference |
-| Opel Corsa 1.2 (654 trips) | real dongle | 489 cold starts for coolant tuning. Its trims show a **real intake leak** (+14 % long-term trim) |
-| Kia Soul (HCRL, Korea) | real dongle | warm-up, healthy trims |
-| Levin (about 30 cars, China, 7.2 M rows) | real dongles | warm-up by outside temperature, running coolant, voltage across many cars |
-| Itabira (3 cars, Brazil, 355 trips) | real phone app | hot-climate warm-up, coolant, voltage with 0.1 V steps |
-| APMonitor (Chrysler Pacifica) | real | running coolant and voltage |
-| **LiU-ICE engine bench** (Sweden) | real engine, measured faults | leak physics and a test of an "unknown fault" detector |
-| GM OBD-II rules (13OBDG03), battery load-test table, NHTSA tyre study, GAO | official documents | when real trouble codes set, healthy limits, how often tyres are low |
-| Kaggle "OBD-II sensor anomaly" dataset | **rejected** | mostly synthetic, physically impossible rows |
+Download links and licences are in `DATASETS.md`. Every outside dataset is read straight from its zip by
+`validation/datasets.py`, which turns it into one common per-second table (speed, rpm, airflow, coolant, voltage,
+fuel trims, ...). Nothing from the outside datasets is copied into OTTO **except** the voltage and coolant "texture"
+from carOBD (7.4). Everything else only gives us reference numbers or a test.
+
+**At a glance:**
+
+| Data | Kind | Cars | What it gave us |
+|---|---|---|---|
+| VED | real driving, no faults | 383 (we use 148) | the driving of every OTTO car |
+| carOBD | real dongle | 1 | voltage and coolant texture, logger profile, start dips, fingerprint target |
+| Opel Corsa | real dongle | 1 | 489 cold starts for coolant tuning, a slow-logger profile, a real intake leak |
+| Kia Soul (HCRL) | real dongle | 1 | warm-up, healthy fuel trims |
+| Levin | real dongles | about 30 | warm-up by weather, running coolant and voltage across many cars |
+| Itabira | real phone app + dongle | 3 | hot-climate warm-up, coolant, voltage |
+| APMonitor | real logger | 1 | running coolant and voltage on a big engine |
+| LiU-ICE | real engine on a test bench, real faults | 1 engine | leak physics, test of an "unknown fault" detector |
+| GM, battery, NHTSA, GAO documents | official rules and studies | — | when trouble codes set, healthy limits, how often tyres are low |
+| OTTO sample-v0.1, fleet-v0.2, fleet-v0.3 | our own synthetic data | 8 / 148 / 296 | the thing being tested |
+
+### 3.1 Our base: VED (Vehicle Energy Dataset)
+
+- **What it is:** a year of everyday driving (Nov 2017 – Nov 2018) from 383 private cars in Ann Arbor, Michigan,
+  USA, collected by the University of Michigan with OBD loggers. It's public (Oh, LeBlanc and Peng, 2019).
+- **Signals:** GPS, speed, rpm, airflow (MAF), engine load, outside temperature and, on some cars, fuel rate and fuel
+  trims. **No coolant temperature, no battery voltage, no tyre pressures, and no faults.**
+- **How we use it:**
+  - It's the real driving behind every OTTO car. Speed, rpm, airflow and load come from VED; the missing signals
+    (coolant, voltage, tyres) come from physics models; faults are injected at their physical cause.
+  - We keep petrol and hybrid cars with at least 15 trips and 5 hours of driving: **148 cars**.
+  - Readings are lined up to one row per second, filling gaps of up to 5 s.
+  - Hourly weather comes from the Detroit Metro station (72537, about 30 km away) through Meteostat.
+- **Watch out:** cars are logged only 12–25 hours a year. The long gaps between logged trips are "logger off", not
+  "car parked" (section 4.3 #9). Michigan driving is mild and flat, so hot, heavy drives are rare.
+- **eVED** (VED plus road slope and speed limits) exists but wasn't downloaded yet.
+
+### 3.2 Real cars seen through real dongles
+
+These are our "what does a real dongle really show" references. None of them has a known fault, except the Opel
+(see below).
+
+**carOBD (Toyota Etios 1.5, Brazil): our main real-dongle reference**
+- **What it is:** one car, 129 trips, recorded once a second with a Carloop logger plugged into the OBD port.
+- **Signals:** speed, rpm, engine load, manifold pressure, intake temperature, coolant, voltage (as reported by the
+  engine computer, PID 42) and fuel trims. There's no airflow sensor reading, so airflow is estimated from manifold
+  pressure, rpm and intake temperature.
+- **How we use it:**
+  - the voltage and coolant **texture bank** that OTTO copies (128 trips);
+  - the **carOBD logger profile**: voltage refreshed every 2 s in 0.0196 V steps, coolant in 1 °C steps;
+  - start dips (median 11.1 V at 1 Hz) and healthy trims (long-term −0.8 %);
+  - the fingerprint test and the real-vs-real floor;
+  - coolant tuning (thermostat 86 °C, heat share 0.28).
+- **Watch out:** it's one car from one maker. Its coolant reading only changes on about 5 % of seconds.
+
+**Opel Corsa 1.2 (2012)**
+- **What it is:** one car, 654 trips, logged with a cheap ELM327 adapter and the python-OBD library.
+- **How it was recorded:** values are polled in three groups, so coolant and voltage only refresh about every
+  37 s, in 0.1 V steps. That's what a slow, busy dongle looks like; it's our `elm327_slow` profile.
+- **How we use it:** 489 cold starts for coolant tuning (best thermostat 95 °C), running coolant (96 °C), and voltage
+  (14.1 V, start boost 0.1 V, −0.010 V per °C).
+- **Watch out:** its long-term fuel trim sits at about **+14 %**. A fuel mass balance shows the car has a **real
+  intake leak**, so its trims are *not* used as healthy references. It's the only real car we found with a real,
+  standing air-leak fault, which makes it a good test case later (section 10).
+
+**Kia Soul (HCRL, Korea)**
+- **What it is:** one car, 44 trips by 10 different drivers, 1 Hz. It was built by a security lab to tell drivers
+  apart.
+- **How we use it:** warm-up (thermostat fitted at 84 °C), running coolant, and healthy fuel trims (long-term +3.1 %,
+  spread 1.6 %).
+- **Watch out:** few cold starts (only 4 in the held-out half), and no voltage.
+
+**Levin vehicle telematics**
+- **What it is:** about 30 cars, 7.2 million rows, many PIDs, from a telematics dongle fleet.
+- **How we use it:** warm-up time by outside temperature (the main source for the cold and mild bands), running
+  coolant (81–91 °C over 5 cars) and voltage across 8 cars (13.7–14.2 V).
+- **Watch out:** the logger is rougher. The value 255 means "no reading" and is removed, and one car's voltage is stuck
+  at 12.88 V (a stale reading, left out).
+
+**Itabira (Minas Gerais, Brazil)**
+- **What it is:** 3 cars, 355 trips in 2022, logged with the Torque Pro phone app through an ELM327 adapter, 1 Hz.
+- **How we use it:** hot-climate warm-up, running coolant (88–89 °C) and voltage (13.4–14.0 V, 0.1 V steps). It's
+  also a "different real car" in the real-vs-real test.
+- **Watch out:** no airflow signal, and the fuel trims are decoder garbage, so they aren't used.
+
+**APMonitor automotive (Chrysler Pacifica 3.6)**
+- **What it is:** one large-engine car, 1 Hz, from a university teaching page.
+- **How we use it:** running coolant (89 °C) and voltage (14.2 V).
+
+### 3.3 Real engine with real, measured faults: LiU-ICE
+
+- **What it is:** a 1.6 L turbo petrol engine on a test bench at Linköping University (Sweden), driven through
+  standard test cycles (WLTP, FTP-75). There are 42 runs: healthy runs, 4 mm and 6 mm intake leaks, and sensor
+  faults (airflow, manifold-pressure and intercooler-pressure sensors reading 5, 10 or 15 % off).
+- **Why it matters:** it's the only data we found where the **size of the fault is known and measured**.
+- **How we use it:**
+  - check our leak physics: how much air a hole lets in, and how that changes with load (section 7.3);
+  - test a "learn normal only" detector on faults it never saw.
+- **Watch out:** it's a bench, not a car on the road, and the leaks are switched on, not growing over months.
+
+### 3.4 Documents used for rules and limits
+
+| Document | What we took from it |
+|---|---|
+| GM 2013 OBD-II engine diagnostics summary (13OBDG03) | When the real trouble codes set: P0171/P0172 (+29 % / −28 % trim, 35 s, 2 trips), the P0128 timed thermostat test, P0101 airflow check, P0119, P00B7 |
+| Battery load-test table | Lowest allowed crank voltage by temperature: 9.6 V at 21 °C down to 8.5 V at −18 °C |
+| NHTSA DOT HS 811 681 (tyre-light study) | 23 % of cars without a tyre light and 12 % with one have a tyre at least 25 % low |
+| GAO-07-246R and NHTSA | Tyres lose 1–2 psi a month on their own |
+| Orifice-flow law (any gas-dynamics textbook) | A leak's flow stays flat while manifold vacuum is strong, then falls as load rises. LiU confirms the shape |
+
+### 3.5 Our own synthetic datasets (the thing being tested)
+
+| | sample-v0.1 | fleet-v0.2 (team) | fleet-v0.2-rebuild | fleet-v0.3 (new) |
+|---|---|---|---|---|
+| Built by | first OTTO session, Nov 2026 (`otto_data_pipeline`, outside this repo) | teammates, `otto_injector_v0_2` | me, with the teammates' unchanged code | this work, `physics_version: v0.3` |
+| Cars | 8 (7 faulty, 1 healthy) | 148 (44 healthy) | 148 (44 healthy) | 296 (88 healthy), 2 copies of each VED car |
+| Driving | 5 winter months (Nov 2017 – Apr 2018), 1,002 trips | full VED year | full VED year, 17,070 trips | full VED year, 34,140 trips |
+| Faults | 8 types, sped up to fit 5 months | 8 types, 104 episodes | 8 types, 104 episodes | 9 types (+ MAF drift), 208 episodes |
+| Looks like | perfect 1 Hz values | perfect 1 Hz values | perfect 1 Hz values | carOBD dongle + copied real texture |
+| In git | no | only the episode list and dataset card | only small summary files | only small summary files |
+| Used here for | "how far have we come" (7.7) | — (rebuild doesn't match it, 4.1) | the "before" in every comparison | the "after" |
+
+### 3.6 Looked at and rejected
+
+| Name | Why not |
+|---|---|
+| Kaggle "OBD-II sensor anomaly" dataset | Mostly synthetic: physically impossible rows, a classifier separates it from real data perfectly (AUC 1.0), and its "39 cars" look like about 2 |
+| OBDII-DS3 (14 Brazilian cars) | Most signals are missing in most rows, and many cars run on ethanol blends. One useful fact: 3 of the 14 everyday cars had a stored trouble code, so ordinary "healthy" cars do carry codes |
+| AutoSense OBD-II | Diesel cars; our physics is petrol |
+| SCANIA Component X | Truck data with hidden feature names; can't be checked |
+
+### 3.7 Reference numbers measured on the real cars
 
 **Reference numbers measured on the real cars** (`results/real_references.md`):
 
@@ -167,6 +298,7 @@ Documented, not rewritten (they need the team's own runs):
 | Real-vs-real baseline | `real_vs_real.py` | What does the same test give for two real cars, i.e. the honest target? |
 | Texture bank | `build_texture.py` | Real minus noise-free physics on the same drives, copied onto simulated trips |
 | Fleet scorecard | `fleet_checks.py` | 16 checks of a whole fleet against the real reference numbers |
+| v0.1 comparison | `compare_v01.py` | The same scorecard on the original sample-v0.1, plus two "looks like a real logger" numbers |
 | Hidden-clue check | `leakage_check.py` | Before a fault starts, does anything give away which car will get it? |
 | LiU engine bench | `liu_check.py` | Does our leak physics match a real engine? Can a "learn normal only" detector find unseen faults? |
 | Anomaly-first baseline | `anomaly_baseline.py` | How well does a simple "learn normal, flag the rest" detector do on an OTTO fleet? |
@@ -391,6 +523,62 @@ Per fault, fleet-v0.3, own-car baseline:
    - **Practical point:** these two faults need targeted signs (coolant against load, warm-up against weather), not
      generic ones.
 
+### 7.7 How far we came from the original sample-v0.1
+
+`compare_v01.py` runs the same scorecard, with the same real reference numbers, on all three versions. Full table:
+`results/compare_v01.md`.
+
+**How the comparison is made:**
+- v0.1 has only one healthy car. So besides that one car, it's also scored on all 8 cars using only the trips
+  *before* any fault started.
+- The fleets are scored the same two ways. Both views give the same verdicts on every voltage check.
+- In the "before the fault" view, the false-alarm checks are left out, because those cars aren't healthy cars.
+
+| Check | Real cars | v0.1 (8 cars, before faults) | v0.2-rebuild (44 healthy cars) | v0.3 (88 healthy cars) |
+|---|---|---|---|---|
+| Voltage wobble inside a trip (V) | 0.06–0.25 | 0.02 ❌ | 0.02 ❌ | **0.072 ✅** |
+| Voltage change per °C warmer (V/°C) | −0.016 to −0.005 | −0.002 ❌ | +0.0007 ❌ | **−0.0107 ✅** |
+| Voltage boost just after the start (V) | 0.05–0.45 | 0.0 ⚠️ | 0.0 ⚠️ | **0.255 ✅** |
+| Warm-up to 70 °C, under 10 °C outside (s) | 281–687 | 253 ⚠️ | 267 ⚠️ | **331 ✅** |
+| Warm-up to 70 °C, 10–20 °C outside (s) | 230–603 | 232 ✅ | 238 ✅ | 284 ✅ |
+| Running coolant, middle 80 % of cars (°C) | 80–97 | 89–93 ✅ | 88–93 ✅ | 83–96 ✅ |
+| Running voltage, middle 80 % of cars (V) | 13.3–14.32 | 14.04–14.39 ✅ | 14.03–14.44 ✅ | 13.77–14.35 ✅ |
+| Start dip at 1 Hz (V) | 10.49–11.94 | 10.79 ✅ | 10.62 ✅ | 10.89 ✅ |
+| Healthy cars with a false engine code | ≤ 5 % | can't tell (1 healthy car) | 11.4 % ❌ | **4.5 % ✅** |
+| Healthy cars with a false weak-battery warning | ≤ 5 % | can't tell (1 healthy car) | 29.5 % ❌ | 5.7 % ⚠️ |
+| Impossible values, coolant jumps | 0 | 0 ✅ | 0 ✅ | 0 ✅ |
+
+**Does it look like it came through a real dongle?**
+
+| | Real carOBD dongle | v0.1 | v0.2-rebuild | v0.3 |
+|---|---|---|---|---|
+| Running seconds where the voltage reading stays the same | 83.7 % | 13.9 % | 13.9 % | **85.0 %** |
+| Running seconds where coolant reverses direction (flicker) | 0 % | 0.23 % | 0.17 % | 0.11 % |
+
+**What changed, in plain words:**
+- **Voltage was the weakest part of v0.1, and v0.2 inherited it.** v0.1 used a fixed charging voltage per car
+  (14.0–14.5 V), rounded to 0.01 V. It had no wobble, no boost after the start, and no reaction to weather. v0.3
+  behaves like a real charging system, and in the fingerprint test it's now as hard to tell from the real car as the
+  real car is from itself (7.4).
+- **v0.1 and v0.2 didn't look like a dongle.** A real dongle refreshes slowly and in fixed steps, so the reading
+  stays put most seconds. v0.1 and v0.2 changed almost every second, which a model could learn as a "this is
+  synthetic" giveaway. v0.3 matches the real logger.
+- **Warm-ups were slightly too fast in cold weather** in v0.1 and v0.2. Tuning on three real cars fixed that (7.2).
+- **False alarms couldn't be measured in v0.1**, with a single healthy car. v0.2 was too high, and v0.3 is close to
+  target.
+- **Fault rules are now the real ones.** v0.1 and v0.2 set the lean code at +25 % trim for 60 s on one trip. v0.3
+  uses GM's rule (+29 %, 35 s, two trips in a row).
+- **Things v0.1 couldn't show at all** because it had 8 cars:
+  - whether faults leave hidden clues before they start (7.5);
+  - how well an anomaly-first detector does (7.6);
+  - honest per-car scoring with separate folds.
+
+  v0.3 measures all of these.
+- **Still the same in all three:** running coolant, running voltage level, start dip and impossible values were fine
+  from the start.
+- **Still not fixed:** coolant flicker (0.11 % vs 0 % real) and coolant shape (fingerprint AUC 0.80 vs floor 0.59).
+  Both need the two-part coolant model (7.4).
+
 ---
 
 ## 8. The bigger dataset (fleet-v0.3)
@@ -450,7 +638,63 @@ These values are estimates or choices of mine. Please confirm or correct them:
 
 ---
 
-## 11. How to rerun everything
+## 11. Making OTTO hold up against real dongle readings (next steps)
+
+The final product will only ever see what a cheap OBD dongle reads. v0.3 already looks like one dongle (carOBD).
+These are the gaps still left, in order of value. Collecting our own car data is ruled out, so everything below uses
+data we already have, or the professor's lab if they can help.
+
+### 11.1 Only produce what a dongle can read
+
+A dongle can only ask the car for a fixed menu of values (PIDs). Some OTTO columns aren't on that menu for most
+cars:
+
+| OTTO signal | What a real dongle gives | What to change |
+|---|---|---|
+| Four tyre pressures, every second | Not part of standard OBD. Some cars give them through maker-specific codes; many cars don't measure pressure at all and only light a warning lamp | Tyre pressures only on some cars; the rest show just the warning light |
+| Airflow (`maf_gs`) | Only on cars with an airflow sensor. Many cars, including the carOBD Toyota, use a manifold-pressure sensor instead | Draw the sensor type per car; the airflow-sensor fault (P0101) only exists on airflow-sensor cars |
+| Trouble code text, every second | Codes are read occasionally: "pending" after the first bad trip, "stored" plus the check-engine light after the second | Split into pending, stored and check-engine light, polled every few minutes |
+| Battery voltage | Either from the engine computer (PID 42, fine steps, as on carOBD), or from the dongle's own pin (0.1 V steps, often a little off, as on the Opel and Itabira logs) | Draw the source per car and add a small fixed offset for the dongle-pin reading |
+| Coolant, fuel trims | Standard and supported almost everywhere | Fine as they are |
+
+Any detector should be trained only on signals a customer's dongle will really deliver.
+
+### 11.2 Record like a dongle, not one particular dongle
+
+- **Polling budget.** A cheap dongle can only answer so many questions per second. The more values it's asked for,
+  the slower each one updates: 2 s on carOBD, about 37 s on the Opel. `otto/dongle.py` should work out each value's
+  refresh time from the list of values and a per-car dongle speed, instead of using fixed times.
+- **Mix loggers across the fleet.** Give each car a random logger profile, so a detector doesn't learn one dongle's
+  habits.
+- **Real logging problems.** Missing chunks, reconnects, uneven timestamps, "NO DATA" answers, and records with the
+  key on but the engine off. OTTO has none of these yet.
+- **The dongle's own power draw.** A dongle left plugged in slowly drains a parked battery, and some cheap clones draw
+  a lot. This matters for the battery fault, and it might also explain part of the remaining 5.7 % of healthy cars
+  with weak-battery warnings.
+
+### 11.3 Test on real dongle data we already have
+
+1. **Run the detector on real healthy cars. This is the most important test, and it's quick.**
+   - Train the anomaly detector (7.6) on OTTO, then run it on carOBD, the Levin cars, Itabira and the Opel.
+   - Every alarm on a healthy real car is a false alarm. The rate should be close to the 12.8 per 1000 h seen on OTTO's
+     healthy cars.
+   - The Opel should be flagged, because it has a real intake leak.
+2. **Aim for "just another car in the crowd".** Real cars are told apart from each other at AUC 0.99–1.00 (7.4), so
+   "fool the classifier against one car" isn't the right goal for a whole fleet. Instead, check that each OTTO car
+   sits as close to its nearest real car as real cars sit to each other.
+3. **Test the texture on a car it didn't come from.** Build a second texture bank from a Levin or Itabira car, and
+   score each bank on the other car. That shows whether the voltage result holds beyond one Toyota.
+
+### 11.4 Real faults through a real dongle
+
+The LiU bench (7.3) has real faults but no dongle. The strongest single piece of evidence would be a few controlled
+faults recorded through an ordinary OBD dongle: a small intake leak, a removed thermostat, an old battery. This is
+worth asking the combustion-engine professor about (section 9), in case their lab has an engine or car where that is
+safe to do.
+
+---
+
+## 12. How to rerun everything
 
 ```bash
 python -m validation.fetch_data                                  # external data into validation/data/external
@@ -462,11 +706,12 @@ python -m pytest -q tests                                        # 46 tests
 cd ..
 python -m validation.run_all                                     # all checks -> validation/results/SCORECARD.md
 python -m validation.run_all --quick                             # skips the 20-min coolant tuning
+python -m validation.compare_v01 --v01 PATH/sample-v0.1          # v0.1 comparison on its own (also part of run_all)
 ```
 
 ---
 
-## 12. Limits of this work
+## 13. Limits of this work
 
 - **Few reference cars.** The voltage "real dongle" reference is mostly one car (carOBD); Levin adds about 30 cars,
   but its logger is rougher.
@@ -474,10 +719,14 @@ python -m validation.run_all --quick                             # skips the 20-
   faults slowly over months. No such public dataset was found.
 - **VED has no coolant or voltage.** Those signals are fully simulated, and only checked against other cars.
 - **eVED was not downloaded.** It would add road grade, which matters for load and coolant.
+- **sample-v0.1 is small.** It has 8 cars, one of them healthy, over five winter months. Its scores show the
+  direction of change, not exact rates.
+- **Not yet tested on real dongles end to end.** The detector has been run on the LiU bench, but not yet on the real
+  healthy dongle logs (11.3).
 
 ---
 
-## 13. References
+## 14. References
 
 - **VED:** Oh, LeBlanc, Peng, *Vehicle Energy Dataset (VED)*, arXiv 1905.02081; github.com/gsoh/VED.
 - **LiU-ICE:** Jung et al., *The LiU-ICE benchmark: an industrial fault diagnosis case study*, arXiv 2408.13269 (2024);

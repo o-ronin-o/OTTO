@@ -107,6 +107,8 @@ def main():
         step("fleet scorecard vs real cars", lambda: scorecards(fleets), report)
         step("hidden-clue check (before onset)", lambda: leakage(fleets), report)
         step("anomaly-first baseline", lambda: anomaly(fleets), report)
+    from . import compare_v01
+    step("sample-v0.1 vs v0.2 vs v0.3 (same scorecard)", lambda: compare_v01.main()[1], report)
     lines = ["# OTTO validation scorecard", "", f"Fleets checked: {', '.join(os.path.basename(f) for f in fleets) or 'none'}", ""]
     for name, status, secs, out in report:
         lines += [f"## {name}: {status} ({secs} s)", ""]
