@@ -23,6 +23,7 @@ from otto import report
 from otto import weather as W
 from otto.faults import CATALOG, ORIGINAL_FAULTS, FaultSpec
 from otto.dongle import emulate
+from otto.texture import apply as apply_texture, load_bank
 from otto.simulate import brake_power_w, car_params, simulate_car
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -92,6 +93,17 @@ def prepare(cfg, work):
     return static.set_index("veh_id"), pd.DataFrame(cov), pad_wear_k
 
 
+_BANKS = {}
+
+
+def _bank(path):
+    if path not in _BANKS:
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"{path}: build it with `python -m validation.build_texture --all-trips`")
+        _BANKS[path] = load_bank(path)
+    return _BANKS[path]
+
+
 def build_car(job):
     """Stages 2-5 for one car."""
     cfg, work, out_dir, info, static_row, pad_wear_k = job
@@ -104,6 +116,8 @@ def build_car(job):
         car["trip_id"] = f"{v}_" + car["trip_id"].astype(str)
         ctrips["trip_id"] = f"{v}_" + ctrips["trip_id"].astype(str)
     p = car_params(seed, v, static_row, physics=cfg.get("physics_version", "v0.2"))
+    if cfg.get("texture_bank"):
+        p["v_noise_scale"] = 0.0           # copied real texture replaces the model's own voltage noise
     al = cfg["allocation"]
     faults = A.make_spec(v, info["condition"], cfg["fault_progression"], al["exp_shape_frac"], seed)
     gen, trip_add, latches = simulate_car(car, ctrips, p, faults, seed, info["trims_real"], pad_wear_k)
@@ -132,6 +146,8 @@ def build_car(job):
             x["event"] == "dtc_set" and x["code"] == f.dtc and e["onset"] <= x["timestamp"] <= end for x in twin_events))
         e.update(fold=info["fold"], observable=observable[f.type], clock=f.clock, planned_onset=f.onset,
                  planned_ramp=f.ramp, shape=f.shape, tire=f.tire)
+    if cfg.get("texture_bank"):                # real sensor texture copied from carOBD (otto/texture.py)
+        car = apply_texture(car, _bank(os.path.join(ROOT, cfg["texture_bank"])), seed=v)
     if cfg.get("dongle_profile"):              # what an OBD logger would record (refresh rate, step size); the
         car = emulate(car, cfg["dongle_profile"], seed=v)   # ECU-side logic above already ran on the true values
     car = car[COLUMN_ORDER].round({"lat": 6, "lon": 6, "speed_kmh": 1, "rpm": 0, "load_pct": 1, "fuel_lph": 3,

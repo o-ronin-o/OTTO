@@ -2,10 +2,10 @@
 
 Fleets checked: fleet-v0.2-rebuild, fleet-v0.3
 
-## unit tests (injector): OK (57 s)
+## unit tests (injector): OK (56 s)
 
 ```
-45 passed in 55.84s
+46 passed in 54.94s
 ```
 
 ## v0.2 regression: OK (52 s)
@@ -20,13 +20,24 @@ v0.2 mode reproduces the original simulator exactly
 results/real_references.md
 ```
 
-## fingerprint: OTTO vs real carOBD drives: OK (68 s)
+## real vs real baseline (what two real cars score): OK (39 s)
 
-|    | signals           |   trips |   auc | top_giveaway   |
-|---:|:------------------|--------:|------:|:---------------|
-|  0 | coolant + voltage |     120 | 0.98  | v_ac1          |
-|  1 | coolant only      |     120 | 0.926 | ect_warm_std   |
-|  2 | voltage only      |     120 | 0.954 | v_ac1          |
+|    | comparison                                  | trips      |   auc_all |   auc_coolant |   auc_voltage |
+|---:|:--------------------------------------------|:-----------|----------:|--------------:|--------------:|
+|  0 | carOBD vs carOBD (odd vs even trips)        | 64 vs 64   |     0.386 |         0.463 |         0.454 |
+|  1 | carOBD early vs late months                 | 64 vs 64   |     0.875 |         0.849 |         0.86  |
+|  2 | carOBD vs Opel Corsa (ELM327, 37 s refresh) | 120 vs 120 |     1     |         0.998 |         1     |
+|  3 | carOBD vs Levin car 43 (China)              | 120 vs 120 |     1     |         0.998 |         1     |
+|  4 | carOBD vs Itabira car 2 (Brazil, phone app) | 120 vs 46  |     0.999 |         0.991 |         0.99  |
+
+## fingerprint: OTTO vs real carOBD (held-out trips, copied texture): OK (143 s)
+
+|    | setup                                           |   paired_all |   unpaired_all | top_giveaways                          |   paired_coolant |   unpaired_coolant |   paired_voltage |   unpaired_voltage |
+|---:|:------------------------------------------------|-------------:|---------------:|:---------------------------------------|-----------------:|-------------------:|-----------------:|-------------------:|
+|  0 | model noise, new random car each trip           |        0.924 |          0.755 | ect_warm_std, v_change_share, v_median |            0.894 |              0.73  |            0.846 |              0.773 |
+|  1 | model noise, carOBD's own settings              |        0.959 |          0.874 | v_change_share, ect_warm_std, ect_end  |            0.892 |              0.799 |            0.903 |              0.811 |
+|  2 | copied real texture, carOBD's own settings      |        0.884 |          0.743 | ect_overshoot, v_change_share, v_boost |            0.847 |              0.802 |            0.718 |              0.387 |
+|  3 | FLOOR: real vs real (same car, same test trips) |      nan     |          0.517 | nan                                    |          nan     |              0.587 |          nan     |              0.447 |
 
 ## LiU engine bench: leak physics + unknown-fault detector: OK (10 s)
 
@@ -38,10 +49,10 @@ results/liu_check.md
 
 |                                                                                                                                 | ('otto', 'fleet-v0.2-rebuild')   | ('otto', 'fleet-v0.3')   | ('verdict', 'fleet-v0.2-rebuild')   | ('verdict', 'fleet-v0.3')   |
 |:--------------------------------------------------------------------------------------------------------------------------------|:---------------------------------|:-------------------------|:------------------------------------|:----------------------------|
-| ('12 V', 'running voltage, per-car median (V), middle 80% of cars', '13.3–14.32')                                               | 14.03–14.44                      | 13.80–14.39              | PASS                                | PASS                        |
+| ('12 V', 'running voltage, per-car median (V), middle 80% of cars', '13.3–14.32')                                               | 14.03–14.44                      | 13.77–14.35              | PASS                                | PASS                        |
 | ('12 V', 'start dip seen at 1 Hz, median (V)', '10.49–11.94')                                                                   | 10.62                            | 10.89                    | PASS                                | PASS                        |
-| ('12 V', 'voltage change per °C warmer (V/°C)', '-0.016–-0.005')                                                                | 0.0007                           | -0.0108                  | FAIL                                | PASS                        |
-| ('12 V', 'voltage right after start minus after 20 min (V)', '0.05–0.45')                                                       | 0.0                              | 0.333                    | WARN                                | PASS                        |
+| ('12 V', 'voltage change per °C warmer (V/°C)', '-0.016–-0.005')                                                                | 0.0007                           | -0.0107                  | FAIL                                | PASS                        |
+| ('12 V', 'voltage right after start minus after 20 min (V)', '0.05–0.45')                                                       | 0.0                              | 0.255                    | WARN                                | PASS                        |
 | ('12 V', 'voltage wobble inside a trip (std, V)', '0.06–0.25')                                                                  | 0.02                             | 0.072                    | FAIL                                | PASS                        |
 | ('coolant', 'healthy trips > 15 min that never reach 70 °C (%)', '≤ 10')                                                        | 4.6                              | 5.4                      | PASS                                | PASS                        |
 | ('coolant', 'median warm-up to 70 °C, outside 0..10 °C (s)', '281–687')                                                         | 267.0                            | 331.0                    | WARN                                | PASS                        |
@@ -77,25 +88,25 @@ results/liu_check.md
 | 15 | thermostat_stuck_open   | health signs only      |               348 |            1478 |     11 | 0.451 | fleet-v0.2-rebuild |
 | 16 | vacuum_leak             | health signs + context |               358 |            2166 |     11 | 0.347 | fleet-v0.2-rebuild |
 | 17 | vacuum_leak             | health signs only      |               358 |            2166 |     11 | 0.342 | fleet-v0.2-rebuild |
-|  0 | all faults              | health signs + context |              6912 |            3527 |    185 | 0.535 | fleet-v0.3         |
-|  1 | all faults              | health signs only      |              6912 |            3527 |    185 | 0.517 | fleet-v0.3         |
-|  2 | alternator_weakening    | health signs + context |              1152 |            4569 |     22 | 0.54  | fleet-v0.3         |
-|  3 | alternator_weakening    | health signs only      |              1152 |            4569 |     22 | 0.552 | fleet-v0.3         |
-|  4 | battery_aging           | health signs + context |               901 |            3107 |     22 | 0.513 | fleet-v0.3         |
+|  0 | all faults              | health signs + context |              6912 |            3527 |    185 | 0.532 | fleet-v0.3         |
+|  1 | all faults              | health signs only      |              6912 |            3527 |    185 | 0.519 | fleet-v0.3         |
+|  2 | alternator_weakening    | health signs + context |              1152 |            4569 |     22 | 0.536 | fleet-v0.3         |
+|  3 | alternator_weakening    | health signs only      |              1152 |            4569 |     22 | 0.56  | fleet-v0.3         |
+|  4 | battery_aging           | health signs + context |               901 |            3107 |     22 | 0.522 | fleet-v0.3         |
 |  5 | battery_aging           | health signs only      |               901 |            3107 |     22 | 0.507 | fleet-v0.3         |
-|  6 | cooling_degradation     | health signs + context |               789 |            3766 |     20 | 0.542 | fleet-v0.3         |
-|  7 | cooling_degradation     | health signs only      |               789 |            3766 |     20 | 0.533 | fleet-v0.3         |
-|  8 | ect_sensor_intermittent | health signs + context |               523 |            3084 |     21 | 0.444 | fleet-v0.3         |
-|  9 | ect_sensor_intermittent | health signs only      |               523 |            3084 |     21 | 0.458 | fleet-v0.3         |
-| 10 | injector_leak           | health signs + context |               752 |            3179 |     21 | 0.512 | fleet-v0.3         |
+|  6 | cooling_degradation     | health signs + context |               789 |            3766 |     20 | 0.539 | fleet-v0.3         |
+|  7 | cooling_degradation     | health signs only      |               789 |            3766 |     20 | 0.525 | fleet-v0.3         |
+|  8 | ect_sensor_intermittent | health signs + context |               523 |            3084 |     21 | 0.438 | fleet-v0.3         |
+|  9 | ect_sensor_intermittent | health signs only      |               523 |            3084 |     21 | 0.456 | fleet-v0.3         |
+| 10 | injector_leak           | health signs + context |               752 |            3179 |     21 | 0.516 | fleet-v0.3         |
 | 11 | injector_leak           | health signs only      |               752 |            3179 |     21 | 0.526 | fleet-v0.3         |
-| 12 | maf_sensor_drift        | health signs + context |               720 |            3452 |     20 | 0.528 | fleet-v0.3         |
-| 13 | maf_sensor_drift        | health signs only      |               720 |            3452 |     20 | 0.554 | fleet-v0.3         |
-| 14 | slow_tire_leak          | health signs + context |               849 |            3865 |     21 | 0.433 | fleet-v0.3         |
+| 12 | maf_sensor_drift        | health signs + context |               720 |            3452 |     20 | 0.533 | fleet-v0.3         |
+| 13 | maf_sensor_drift        | health signs only      |               720 |            3452 |     20 | 0.563 | fleet-v0.3         |
+| 14 | slow_tire_leak          | health signs + context |               849 |            3865 |     21 | 0.435 | fleet-v0.3         |
 | 15 | slow_tire_leak          | health signs only      |               849 |            3865 |     21 | 0.44  | fleet-v0.3         |
-| 16 | thermostat_stuck_open   | health signs + context |               610 |            3074 |     18 | 0.511 | fleet-v0.3         |
-| 17 | thermostat_stuck_open   | health signs only      |               610 |            3074 |     18 | 0.503 | fleet-v0.3         |
-| 18 | vacuum_leak             | health signs + context |               616 |            3517 |     20 | 0.543 | fleet-v0.3         |
+| 16 | thermostat_stuck_open   | health signs + context |               610 |            3074 |     18 | 0.515 | fleet-v0.3         |
+| 17 | thermostat_stuck_open   | health signs only      |               610 |            3074 |     18 | 0.508 | fleet-v0.3         |
+| 18 | vacuum_leak             | health signs + context |               616 |            3517 |     20 | 0.537 | fleet-v0.3         |
 | 19 | vacuum_leak             | health signs only      |               616 |            3517 |     20 | 0.555 | fleet-v0.3         |
 
 ## anomaly-first baseline: OK (52 s)
@@ -104,5 +115,5 @@ results/liu_check.md
 |---:|:-------------------|:-----------------|-----------:|-------------:|---------------------------:|----------------------------------:|-------------------:|-------------------------:|----------------:|--------------------------:|
 |  0 | fleet-v0.2-rebuild | fleet normal     |        104 |         35.6 |                       51.6 |                              0.18 |               81.1 |                    21.08 |             807 |                      -2.4 |
 |  1 | fleet-v0.2-rebuild | own-car baseline |        104 |         38.5 |                       58.1 |                              0.06 |               92.5 |                     8.68 |             807 |                      -0.8 |
-|  2 | fleet-v0.3         | fleet normal     |        208 |         34.1 |                       50.4 |                              0.06 |               93   |                    12.8  |            1484 |                      -3.2 |
-|  3 | fleet-v0.3         | own-car baseline |        208 |         42.8 |                       63   |                              0.01 |               87.6 |                    14.15 |            1484 |                       0   |
+|  2 | fleet-v0.3         | fleet normal     |        208 |         34.1 |                       49.6 |                              0.05 |               93   |                    11.45 |            1484 |                      -3.1 |
+|  3 | fleet-v0.3         | own-car baseline |        208 |         41.3 |                       60.6 |                              0.01 |               88.4 |                    12.8  |            1484 |                       0   |

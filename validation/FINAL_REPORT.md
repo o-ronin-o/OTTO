@@ -25,15 +25,15 @@ real OBD dongle? Is it good enough to show a combustion-engine professor?
 | Healthy cars with a false weak-battery warning | ≤ 5 % | 29.5 % (FAIL) | 5.7 % (WARN; was 72.7 % before the battery fix) |
 | Coolant model error on held-out real cold starts (carOBD / Opel / Kia, °C) | — | 4.1 / 6.4 / 8.5 | 2.3 / 3.3 / 3.5 |
 | Fuel trim needed for a full vacuum leak (35 % of idle air) | +35–60 % (LiU bench, 4–6 mm hole) | +35 % (formula bug) | +54 % |
-| "Can a classifier tell OTTO from a real car?" voltage, AUC (0.5 = can't) | 0.5 ideal | 1.00 | 0.95 (0.75 without logger timing) |
-| Before a fault starts, can a model guess which car will get it? AUC | 0.5 ideal | 0.45 | 0.54 |
-| Anomaly-first detector (own-car baseline): fault episodes caught / false alarms per 1000 healthy hours | — | 38.5 % / 8.7 (8 faults) | 42.8 % / 14.2 (9 faults, twice the cars) |
+| "Can a classifier tell OTTO from a real car?" Unpaired AUC on held-out trips, voltage / coolant (0.5 = can't) | same car: 0.45 / 0.59; other real cars: 1.00 | paired 1.00 / 0.93 (unpaired not measured) | **0.39 / 0.80** (copied real texture) |
+| Before a fault starts, can a model guess which car will get it? AUC | 0.5 ideal | 0.45 | 0.53 |
+| Anomaly-first detector (own-car baseline): fault episodes caught / false alarms per 1000 healthy hours | — | 38.5 % / 8.7 (8 faults) | 41.3 % / 12.8 (9 faults, twice the cars) |
 
 **Honest bottom line:**
 - The physics is now backed by real numbers almost everywhere.
 - Two weak spots are left:
-  1. A good classifier can still tell OTTO from a real car. It uses tiny details of how a logger refreshes values, and
-     how much the warm coolant wobbles.
+  1. OTTO voltage is now as hard to tell from the real car as the real car is from itself. Coolant can still be
+     told apart, through its early warm-up and its overshoot. That needs a two-part coolant model (7.4).
   2. Some fault strengths are my estimates, not measurements. Section 9 lists what to ask the professor.
 
 ---
@@ -148,6 +148,8 @@ Documented, not rewritten (they need the team's own runs):
 | Warm-up speed per car | heat share 0.25–0.31 (was 0.28–0.33) | fitted on real cold starts (7.2) |
 | Tyres | 35 % of owners top up every 25–60 days | NHTSA TPMS study |
 | **New 9th fault: MAF sensor drift** (P0101) | airflow sensor reads up to 30 % low; trims lean at every load | LiU sensor faults; repair practice |
+| **Copied real texture** (`otto/texture.py`) | voltage and warm-coolant noise copied from 128 real carOBD trips (real minus physics, level removed); replaces the model's own voltage noise | fingerprint test (7.4) |
+| Per-trip voltage variation | start boost × lognormal(0.6) and a ±0.06 V level per trip | carOBD trip-to-trip spread |
 | **Dongle emulation** (`otto/dongle.py`) | the saved data looks like a chosen logger: refresh rate, step size, dead band. v0.3 uses the carOBD logger (voltage every 2 s in 0.0196 V steps, coolant in 1 °C, trims in 0.78 % steps) | carOBD and Opel loggers |
 
 ---
@@ -156,12 +158,14 @@ Documented, not rewritten (they need the team's own runs):
 
 | Check | File | What it answers |
 |---|---|---|
-| Unit tests (45) | `otto_injector_v0_2/tests` | Does each rule behave as designed? (9 new tests for v0.3 physics, 1 for dongles) |
+| Unit tests (46) | `otto_injector_v0_2/tests` | Does each rule behave as designed? (9 new tests for v0.3 physics, 1 for dongles, 1 for copied texture) |
 | v0.2 regression | `regression_v02.py` | Does v0.2 mode still give exactly the old output? (27/27 identical) |
 | Real reference numbers | `real_checks.py` | What do real cars actually do? |
 | Physics on real drives | `physics_on_real.py` | Feed a real trip's speed / rpm / airflow into OTTO: does the simulated coolant match the logged one? |
 | Coolant tuning | `tune_coolant.py` | Best warm-up settings, scored on held-out trips |
-| Fingerprint test | `fingerprint.py` | Can a classifier tell OTTO's signals from a real car's on the *same* drive? |
+| Fingerprint test | `fingerprint.py`, `texture_eval.py` | Can a classifier tell OTTO's signals from a real car's? Scored on held-out trips |
+| Real-vs-real baseline | `real_vs_real.py` | What does the same test give for two real cars, i.e. the honest target? |
+| Texture bank | `build_texture.py` | Real minus noise-free physics on the same drives, copied onto simulated trips |
 | Fleet scorecard | `fleet_checks.py` | 16 checks of a whole fleet against the real reference numbers |
 | Hidden-clue check | `leakage_check.py` | Before a fault starts, does anything give away which car will get it? |
 | LiU engine bench | `liu_check.py` | Does our leak physics match a real engine? Can a "learn normal only" detector find unseen faults? |
@@ -183,10 +187,10 @@ Documented, not rewritten (they need the team's own runs):
 | coolant | median warm-up to 70 °C, outside 20..45 °C (s) | 179–494 | 182.0 (PASS) | 219.0 (PASS) |
 | coolant | running coolant, per-car median (°C), middle 80% of cars | 80–97 | 88–93 (PASS) | 83–96 (PASS) |
 | coolant | healthy trips > 15 min that never reach 70 °C (%) | ≤ 10 | 4.6 (PASS) | 5.4 (PASS) |
-| 12 V | running voltage, per-car median (V), middle 80% of cars | 13.3–14.32 | 14.03–14.44 (PASS) | 13.80–14.39 (PASS) |
+| 12 V | running voltage, per-car median (V), middle 80% of cars | 13.3–14.32 | 14.03–14.44 (PASS) | 13.77–14.35 (PASS) |
 | 12 V | voltage wobble inside a trip (std, V) | 0.06–0.25 | 0.02 (FAIL) | 0.072 (PASS) |
-| 12 V | voltage right after start minus after 20 min (V) | 0.05–0.45 | 0.0 (WARN) | 0.333 (PASS) |
-| 12 V | voltage change per °C warmer (V/°C) | -0.016–-0.005 | 0.0007 (FAIL) | -0.0108 (PASS) |
+| 12 V | voltage right after start minus after 20 min (V) | 0.05–0.45 | 0.0 (WARN) | 0.255 (PASS) |
+| 12 V | voltage change per °C warmer (V/°C) | -0.016–-0.005 | 0.0007 (FAIL) | -0.0107 (PASS) |
 | 12 V | start dip seen at 1 Hz, median (V) | 10.49–11.94 | 10.62 (PASS) | 10.89 (PASS) |
 | false alarms | healthy cars with any engine code (%) | ≤ 5 | 11.4 (FAIL) | 4.5 (PASS) |
 | false alarms | healthy cars with a weak-battery warning (%) | ≤ 5 | 29.5 (FAIL) | 5.7 (WARN) |
@@ -250,42 +254,84 @@ The simulator gets each real trip's own speed, rpm and airflow; its coolant is c
 - **Which signal flagged:** for manifold-pressure faults, always the pressure model (100 %); for airflow faults, the
   airflow model 88 % of the time.
 
-### 7.4 Fingerprint test: OTTO vs a real dongle on the same drives (carOBD, 120 trips)
-
-| Signals compared | v0.2 | v0.3 + carOBD dongle | What still gives it away |
-|---|---|---|---|
-| voltage | 1.00 | **0.95** | when the logger refreshes, not the physics. Without those timing features: **0.75** |
-| coolant | 0.93 | **0.93** | the warm coolant wobbles less than real (0.7 °C vs 1.05 °C) |
-| both | 1.00 | 0.98 | the two above |
+### 7.4 Fingerprint test: can a classifier tell OTTO from a real dongle?
 
 **AUC scale:** 1.0 means the classifier always spots the simulation; 0.5 means it can't.
 
-**What was tried for the coolant wobble:**
-- **Thermostat delay:** a slow-reacting thermostat made the wobble right but the overshoot too large (AUC 0.98).
-  Removed.
-- **Next idea:** model the radiator fan switching on and off at idle, which is what makes real coolant hunt.
+**Step 1: what do two real cars score?** (`real_vs_real.py`, same features and classifier)
+
+| Comparison | All | Coolant | Voltage |
+|---|---|---|---|
+| carOBD vs itself (odd vs even trips) | 0.39 | 0.46 | 0.45 |
+| carOBD early months vs late months | 0.88 | 0.85 | 0.86 |
+| carOBD vs Opel / Levin car / Itabira car | 0.99–1.00 | 0.99–1.00 | 0.99–1.00 |
+
+- **Every other real car is recognised instantly**: different engine, logger and driver.
+- **The same car in another season already scores 0.85–0.88.**
+- **So 0.5 is only reachable against the same car in the same months.** That floor (about 0.45–0.6) is the target.
+
+**Step 2: copy the real noise instead of imitating it** (`otto/texture.py`, `build_texture.py`, `texture_eval.py`)
+
+- **Building the bank.** For each real carOBD trip, the noise-free physics is run on the same drive, and real minus
+  simulated is kept. That leftover is the real logger, regulator, electrical loads and thermostat hunting.
+- **Using it.** Random chunks are added to simulated trips with their level and slow trend removed, so faults and the
+  car's own set points still come from the physics. Then the dongle is applied.
+- **Coolant chunks** are smoothed over 30 s first, so the real logger's 1 °C rounding isn't copied and then rounded
+  again. The carOBD dongle profile also got a 0.8 °C dead band on coolant: real carOBD coolant changes on only 5 % of
+  seconds.
+- **Per-trip variation.** The test also showed that one real car differs a lot *between trips*: start boost about
+  0–0.6 V, plus the level shifts that lights, fan and A/C cause. v0.3 now draws a start boost and a level per trip.
+
+**Result on 67 carOBD trips the bank never saw** (the bank is built from the other 61; the car's settings are also
+fitted on those 61):
+
+| Setup | Paired: all | Paired: coolant | Paired: voltage | Unpaired: all | Unpaired: coolant | Unpaired: voltage |
+|---|---|---|---|---|---|---|
+| model noise, new random car each trip (old test) | 0.92 | 0.89 | 0.85 | 0.76 | 0.73 | 0.77 |
+| model noise, carOBD's own settings | 0.96 | 0.89 | 0.90 | 0.87 | 0.80 | 0.81 |
+| **copied real texture + per-trip variation** | **0.88** | **0.85** | **0.72** | **0.74** | **0.80** | **0.39** |
+| floor: real vs real, same car, same trips | — | — | — | 0.52 | 0.59 | 0.45 |
+
+**How to read it:**
+- **Paired** compares OTTO and real on the same drives.
+- **Unpaired** compares OTTO on some trips with the real car on others, the same way the floor is measured.
+
+**What it means:**
+- **Voltage is solved.** Unpaired, OTTO voltage is as hard to tell from carOBD as carOBD is from itself (0.39 vs
+  0.45).
+- **Coolant still gives it away** (0.80 vs 0.59). The giveaways are physics, not noise. Real coolant climbs faster in
+  the first 5 minutes (26 vs 21 °C) and barely overshoots after warm-up (1 vs 3 °C). Both point to the same missing
+  piece: a real engine first heats a small coolant loop through the block, then opens the big radiator loop. OTTO has
+  one lump of coolant. **Next step: a two-part coolant model.**
+- **Two tries that did not work:** a slow-reacting thermostat (the overshoot got worse) and a narrower thermostat
+  opening range (no gain).
+- **Fixed settings alone made it worse** (row 2). The old test only looked better because each trip drew a new
+  random car, which happened to imitate real trip-to-trip variation.
+
+**Limit:** the texture comes from one car (carOBD). In the fleet, each car gets its own random noise level on top. A
+second 1 Hz car with voltage and coolant would make the bank less "one Toyota".
 
 ### 7.5 Hidden clues before a fault starts
 
 | Fault | v0.2 AUC | v0.3 AUC | v0.3 cars | v0.3 trips before onset |
 |---|---|---|---|---|
-| all faults | 0.447 | 0.535 | 185 | 6912 |
-| alternator_weakening | 0.432 | 0.54 | 22 | 1152 |
-| battery_aging | 0.372 | 0.513 | 22 | 901 |
-| cooling_degradation | 0.461 | 0.542 | 20 | 789 |
-| ect_sensor_intermittent | 0.397 | 0.444 | 21 | 523 |
-| injector_leak | 0.388 | 0.512 | 21 | 752 |
-| maf_sensor_drift | — | 0.528 | 20 | 720 |
-| slow_tire_leak | 0.36 | 0.433 | 21 | 849 |
-| thermostat_stuck_open | 0.455 | 0.511 | 18 | 610 |
-| vacuum_leak | 0.347 | 0.543 | 20 | 616 |
+| all faults | 0.447 | 0.532 | 185 | 6912 |
+| alternator_weakening | 0.432 | 0.536 | 22 | 1152 |
+| battery_aging | 0.372 | 0.522 | 22 | 901 |
+| cooling_degradation | 0.461 | 0.539 | 20 | 789 |
+| ect_sensor_intermittent | 0.397 | 0.438 | 21 | 523 |
+| injector_leak | 0.388 | 0.516 | 21 | 752 |
+| maf_sensor_drift | — | 0.533 | 20 | 720 |
+| slow_tire_leak | 0.36 | 0.435 | 21 | 849 |
+| thermostat_stuck_open | 0.455 | 0.515 | 18 | 610 |
+| vacuum_leak | 0.347 | 0.537 | 20 | 616 |
 
 AUC near 0.5 = no hidden clue (values below 0.5 are noise from small groups of cars).
 
 **A lesson from this check:** the first version compared trips from before the onset with healthy trips from the
 whole year and gave AUC 0.66 on v0.3. Trips before an onset come mostly from the first months of the record
 (winter), and v0.3 voltage really depends on temperature, so the season gave it away, not the fault. With healthy
-trips taken from the same calendar months, the AUC is 0.54. Copies of the same VED car are also kept in the same
+trips taken from the same calendar months, the AUC is 0.53. Copies of the same VED car are also kept in the same
 fold. Any model trained on OTTO must avoid the same season trap: compare like with like in time. Features: the 8 per-trip health signs plus outside temperature, speed and trip length.
 
 ### 7.6 Anomaly-first detector on the fleet
@@ -303,22 +349,22 @@ fold. Any model trained on OTTO must avoid the same season trap: compare like wi
 |---|---|---|---|---|---|---|---|
 | fleet-v0.2-rebuild | fleet normal | 104 | 35.6 % | 51.6 % | 81.1 % | 21.08 | -2.4 |
 | fleet-v0.2-rebuild | own-car baseline | 104 | 38.5 % | 58.1 % | 92.5 % | 8.68 | -0.8 |
-| fleet-v0.3 | fleet normal | 208 | 34.1 % | 50.4 % | 93.0 % | 12.8 | -3.2 |
-| fleet-v0.3 | own-car baseline | 208 | 42.8 % | 63.0 % | 87.6 % | 14.15 | 0.0 |
+| fleet-v0.3 | fleet normal | 208 | 34.1 % | 49.6 % | 93.0 % | 11.45 | -3.1 |
+| fleet-v0.3 | own-car baseline | 208 | 41.3 % | 60.6 % | 88.4 % | 12.8 | 0.0 |
 
 Per fault, fleet-v0.3, own-car baseline:
 
 | Fault | Episodes | Caught | Code set | Caught when code set | Right system | Median days before code | Caught before the code |
 |---|---|---|---|---|---|---|---|
-| alternator_weakening | 23 | 60.9 % | 21 | 66.7 % | 100.0 % | 38.2 | 78.6 % |
-| battery_aging | 23 | 43.5 % | 20 | 50.0 % | 100.0 % | -0.6 | 30.0 % |
+| alternator_weakening | 23 | 56.5 % | 21 | 61.9 % | 100.0 % | 40.7 | 76.9 % |
+| battery_aging | 23 | 43.5 % | 20 | 50.0 % | 100.0 % | -0.6 | 20.0 % |
 | cooling_degradation | 24 | 8.3 % | 10 | 20.0 % | 0.0 % | 13.4 | 50.0 % |
 | ect_sensor_intermittent | 24 | 45.8 % | 19 | 57.9 % | 90.9 % | -19.5 | 18.2 % |
-| injector_leak | 23 | 56.5 % | 9 | 88.9 % | 84.6 % | 15.6 | 100.0 % |
+| injector_leak | 23 | 56.5 % | 9 | 88.9 % | 84.6 % | 17.0 | 100.0 % |
 | maf_sensor_drift | 23 | 39.1 % | 12 | 75.0 % | 88.9 % | -7.0 | 22.2 % |
-| slow_tire_leak | 22 | 68.2 % | 22 | 68.2 % | 100.0 % | -0.5 | 46.7 % |
-| thermostat_stuck_open | 23 | 17.4 % | 2 | 50.0 % | 25.0 % | 16.1 | 100.0 % |
-| vacuum_leak | 23 | 47.8 % | 12 | 83.3 % | 81.8 % | -1.0 | 50.0 % |
+| slow_tire_leak | 22 | 68.2 % | 22 | 68.2 % | 100.0 % | -0.5 | 40.0 % |
+| thermostat_stuck_open | 23 | 13.0 % | 2 | 0.0 % | 33.3 % | nan | nan % |
+| vacuum_leak | 23 | 43.5 % | 12 | 75.0 % | 80.0 % | 0.0 | 55.6 % |
 
 **How to read it:**
 - **caught:** an alarm came after the fault started and before it was repaired.
@@ -328,19 +374,20 @@ Per fault, fleet-v0.3, own-car baseline:
   value.
 
 **Lessons:**
-1. **Each car's own baseline catches more.** On v0.3 it catches 42.8 % of episodes vs 34.1 % for a fleet-wide normal,
-   and 63 % vs 50 % of the episodes where a code eventually set. False alarms are similar (14 vs 13 per 1000 h). On
-   v0.2 the own-car baseline also cut false alarms from 21 to 9 per 1000 h.
+1. **Each car's own baseline catches more.** On v0.3 it catches 41.3 % of episodes vs 34.1 % for a fleet-wide normal,
+   and 61 % vs 50 % of the episodes where a code eventually set. False alarms are similar (12.8 vs 11.5 per 1000 h).
+   On v0.2 the own-car baseline also cut false alarms from 21 to 9 per 1000 h.
    - **Why v0.3 has more false alarms than v0.2:** v0.3 healthy cars are more varied (thermostat 82–96 °C, voltage
-     noise and boost per car), so "normal" is wider and harder to learn. 14 per 1000 h is about one false alarm per
-     car every 1–2 years of typical driving. It is a baseline, not a product.
+     texture, boost per trip), so "normal" is wider and harder to learn.
+   - **What 12.8 per 1000 h means:** a typical car drives 300–500 h a year, so that is about **4–6 false alarms per
+     car per year**. Far too many for a product: this is a baseline to beat, not a product.
 2. **VED logs are sparse.** Many cars sit unlogged for weeks, so a fault often grows unseen and the code fires on the
    first trip back. "3 trips in a row" is then too slow; a production detector should count persistence in **days**.
 3. **Strengths and weaknesses.**
-   - **Caught before the code:** the weak alternator in 79 % of caught episodes, about 38 days early; injector leaks
-     in 100 %, about 16 days early.
+   - **Caught before the code:** the weak alternator in 77 % of caught episodes, about 41 days early; injector leaks
+     in 100 %, about 17 days early.
    - **Hard to see:** cooling degradation (caught 8 %) only shows on hot, heavy drives, and VED's Michigan driving
-     rarely has those. The stuck-open thermostat (17 %) is mostly visible in cold weather.
+     rarely has those. The stuck-open thermostat (13 %) is mostly visible in cold weather.
    - **Practical point:** these two faults need targeted signs (coolant against load, warm-up against weather), not
      generic ones.
 
@@ -407,9 +454,11 @@ These values are estimates or choices of mine. Please confirm or correct them:
 
 ```bash
 python -m validation.fetch_data                                  # external data into validation/data/external
+python -m validation.build_texture --all-trips                   # real-texture bank for the fleet build
+python -m validation.build_texture                               # tune-half bank for the fingerprint test
 cd otto_injector_v0_2
 python build_sample.py config/fleet_v0_3.json                    # about 17 min
-python -m pytest -q tests                                        # 45 tests
+python -m pytest -q tests                                        # 46 tests
 cd ..
 python -m validation.run_all                                     # all checks -> validation/results/SCORECARD.md
 python -m validation.run_all --quick                             # skips the 20-min coolant tuning

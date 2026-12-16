@@ -18,6 +18,7 @@ from sklearn.metrics import roc_auc_score
 from . import physics_on_real as P  # puts the injector on sys.path
 from . import datasets as D
 from otto.dongle import emulate  # noqa: E402
+from otto.texture import apply as apply_texture  # noqa: E402
 
 
 def trip_features(ect: np.ndarray, volt: np.ndarray, t: np.ndarray) -> dict:
@@ -42,24 +43,39 @@ def trip_features(ect: np.ndarray, volt: np.ndarray, t: np.ndarray) -> dict:
         f["v_boost"] = np.median(vv[10:60]) - np.median(vv[-300:]) if len(vv) > 400 else 0.0
         dv = np.diff(vv)
         f["v_change_share"] = np.mean(np.abs(dv) > 0.005)
-        f["v_ac1"] = np.corrcoef(dv[:-1], dv[1:])[0, 1] if np.std(dv) > 0 else 0.0
+        ch = np.abs(dv) > 0.005
+        # how often a change is followed by another change the next second (logger refresh pattern). Replaces the
+        # lag-1 autocorrelation of the changes, which on held values is ~ -mean^2/var: the sign of the trip's drift.
+        f["v_change_after_change"] = float(ch[1:][ch[:-1]].mean()) if ch[:-1].sum() >= 5 else 0.0
     return f
 
 
-def run(name="carobd", max_trips=120, overrides=None, seed=0, physics="v0.3", data=None, only=None, dongle=None) -> dict:
-    """dongle: name of an otto.dongle profile applied to the simulated signals (None = raw simulator output)."""
+def run(name="carobd", max_trips=120, overrides=None, seed=0, physics="v0.3", data=None, only=None, dongle=None,
+        texture=None, trips=None, one_car=False) -> dict:
+    """dongle: name of an otto.dongle profile applied to the simulated signals (None = raw simulator output).
+    texture: an otto.texture bank; copied real texture replaces the model's own voltage noise.
+    trips: only use these trip names (e.g. the test half, so a texture bank built on the tune half is scored fairly).
+    one_car: every simulated trip uses the SAME car (fixed parameters and noise level), like the one real car;
+    otherwise each trip draws a new random car, which itself gives the simulation away."""
+    if texture is not None:
+        overrides = {**(overrides or {}), "v_noise_scale": 0.0}
     d = D.load(name) if data is None else data
     rows = []
     for k, (trip, g) in enumerate(d.groupby("trip", sort=True)):
         if len(rows) >= 2 * max_trips:
             break
+        if trips is not None and trip not in trips:
+            continue
         g = g[g["rpm"].notna() & g["speed_kmh"].notna()]
         if len(g) < 600 or g["ect_c"].notna().sum() < 300 or g["volt"].notna().sum() < 300:
             continue
         car = g["car"].iloc[0]
         start = float(g["ect_c"].dropna().iloc[0])
         real, gen, _ = P.simulate_trip(g, D.DISPLACEMENT_L[car], P.ambient_guess(g), start, overrides, max_s=3600,
-                                       seed=1 + k, physics=physics)
+                                       seed=1 + k, physics=physics, car_seed=1 if one_car else None)
+        if texture is not None:
+            gen = apply_texture(gen.assign(trip_id=1, rpm=real["rpm"].to_numpy()), texture, seed=k,
+                                scale=1.0 if one_car else None)
         if dongle:
             gen = emulate(gen.assign(trip_id=1), dongle, seed=k)
         t = real["t_s"].to_numpy() - real["t_s"].iloc[0]

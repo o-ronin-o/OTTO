@@ -44,6 +44,8 @@ P0128_ALTERNATE = [716, 716, 716, 658, 599, 543, 491, 440, 304, 54, 0]          
 LOAD_TEST_T = [-18, -12, -7, -1, 4, 10, 16, 21]
 LOAD_TEST_V = [8.5, 8.7, 8.9, 9.1, 9.3, 9.4, 9.5, 9.6]
 V_JUMP_PROB, V_JUMP_KEEP, V_JUMP_SD = 0.10, 0.6, 0.08   # electrical loads switching: jump chance per s, memory, size (V)
+V_REG_MAX = 15.0
+V_BOOST_TRIP_SD, V_LEVEL_TRIP_SD = 0.6, 0.06   # per-trip spread of the start boost (log) and level (V)
 V_SLOW_SD, V_SLOW_TAU_S, V_FAST_SD = 0.08, 900.0, 0.006  # tuned on carOBD (validation/fingerprint.py)   # slow drift and per-second noise (V)
 CHARGE_ACCEPT = {"v0.2": 0.25, "v0.3": 0.40}   # charge current per Ah x (1 - charge): v0.3 = 0.2 C at half charge (lead-acid)
 PARK_DRAIN_MAX_S = 4 * 86400.0   # v0.3: standby drain counted for at most 4 days of a logging gap
@@ -228,6 +230,7 @@ def simulate_car(ts: pd.DataFrame, trips: pd.DataFrame, p: dict, faults: list[Fa
     v3 = p.get("physics", "v0.2") == "v0.3"
     u_vjump, z_vjump, z_vslow = r["vjump"].random(n), r["vjump"].standard_normal(n), r["vjump"].standard_normal(n)
     u_tirecheck = r["tires"].random(n_trips)
+    z_vtrip = r["vjump"].standard_normal((n_trips, 2))   # v0.3: per-trip start boost and electrical-load level
 
     pb = brake_power_w(speed, trip_arr, p["mass_kg"])
 
@@ -362,6 +365,11 @@ def simulate_car(ts: pd.DataFrame, trips: pd.DataFrame, p: dict, faults: list[Fa
         t_limit = float(np.interp(ect0, P0128_X, P0128_PRIMARY if Ta0 >= 10 else P0128_ALTERNATE))
         t_air_s, t_result = 0, None          # None = test not finished this trip; True = passed; False = failed
         maf_derived = tr.get("maf_source") == "derived_rpm_load"
+        if v3:
+            # real trips of one car differ: the start boost depends on how much charge the start took and how long
+            # the car stood; lights, fan, heater and A/C shift the level (carOBD: boost 0-0.6 V from trip to trip)
+            trip_boost = p["v_boost"] * math.exp(V_BOOST_TRIP_SD * z_vtrip[k_trip, 0] - V_BOOST_TRIP_SD ** 2 / 2)
+            trip_level = V_LEVEL_TRIP_SD * z_vtrip[k_trip, 1]
         fuel_derived = tr.get("fuel_source") == "derived_maf"
         for i in rows:
             v_kmh = speed[i]
@@ -465,8 +473,9 @@ def simulate_car(ts: pd.DataFrame, trips: pd.DataFrame, p: dict, faults: list[Fa
             i_alt_max = 100.0 * (0.5 + 0.5 * min(rpm[i], 2500.0) / 2500.0) * (1 - ALT_OUTPUT_LOSS * L_alt) if rpm[i] > 300 else 0.0
             if v3:
                 # set point: higher just after the start, lower when warm (real cars: carOBD, Opel, Levin)
-                v_reg = (p["alt_setpoint_v"] + p["v_temp_coef"] * (Ta - 20.0)
-                         + p["v_boost"] * math.exp(-(i - i0) / p["v_boost_tau_s"]) - 1.8 * L_alt)
+                v_reg = (p["alt_setpoint_v"] + p["v_temp_coef"] * (Ta - 20.0) + trip_level
+                         + trip_boost * math.exp(-(i - i0) / p["v_boost_tau_s"]) - 1.8 * L_alt)
+                v_reg = min(v_reg, V_REG_MAX)     # regulators cap the cold / start boost (real cars: 14.8-15.2 V)
             else:
                 v_reg = p["alt_setpoint_v"] - 1.8 * L_alt
             cap_eff = p["batt_capacity_ah"] * batt_h

@@ -1,0 +1,5 @@
+setup,paired_all,unpaired_all,top_giveaways,paired_coolant,unpaired_coolant,paired_voltage,unpaired_voltage
+"model noise, new random car each trip",0.924,0.755,"ect_warm_std, v_change_share, v_median",0.894,0.73,0.846,0.773
+"model noise, carOBD's own settings",0.959,0.874,"v_change_share, ect_warm_std, ect_end",0.892,0.799,0.903,0.811
+"copied real texture, carOBD's own settings",0.884,0.743,"ect_overshoot, v_change_share, v_boost",0.847,0.802,0.718,0.387
+"FLOOR: real vs real (same car, same test trips)",,0.517,,,0.587,,0.447

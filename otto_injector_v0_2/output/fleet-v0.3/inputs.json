@@ -3,6 +3,7 @@
   "dataset_version": "fleet-v0.3",
   "physics_version": "v0.3",
   "dongle_profile": "carobd",
+  "texture_bank": "data/texture_carobd.npz",
   "faults": [
    "thermostat_stuck_open",
    "cooling_degradation",

@@ -54,17 +54,6 @@ def regression():
     return "v0.2 mode reproduces the original simulator exactly"
 
 
-def fingerprint():
-    from . import fingerprint as F
-    rows = []
-    # the simulated car gets the real car's own thermostat setting (86 C, fitted on the tuning half by tune_coolant):
-    # the test is about how the signals behave, not about which thermostat this one Toyota happens to have
-    for only, label in [(None, "coolant + voltage"), ("ect_", "coolant only"), ("v_", "voltage only")]:
-        r = F.run("carobd", only=only, dongle="carobd", overrides={"thermostat_c": 86.0})
-        rows.append(dict(signals=label, trips=r["trips"], auc=r["auc"], top_giveaway=r["importance"].index[0]))
-    return pd.DataFrame(rows)
-
-
 def scorecards(fleets):
     from . import fleet_checks as FC
     refs = FC.refs_from_real()
@@ -107,7 +96,9 @@ def main():
     step("v0.2 regression", regression, report)
     from . import real_checks, liu_check
     step("reference numbers from real cars", lambda: real_checks.main() and "results/real_references.md", report)
-    step("fingerprint: OTTO vs real carOBD drives", fingerprint, report)
+    from . import real_vs_real, texture_eval
+    step("real vs real baseline (what two real cars score)", real_vs_real.main, report)
+    step("fingerprint: OTTO vs real carOBD (held-out trips, copied texture)", texture_eval.main, report)
     if not a.quick:
         from . import tune_coolant
         step("coolant tuning (held-out trips)", lambda: tune_coolant.main()[0], report)

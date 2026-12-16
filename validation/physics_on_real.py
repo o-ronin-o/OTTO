@@ -63,9 +63,11 @@ def to_otto(trip: pd.DataFrame, ambient_c: float, start_ect_c: float, max_s: int
 
 
 def simulate_trip(trip: pd.DataFrame, disp_l: float, ambient_c: float, start_ect_c: float, overrides: dict | None = None,
-                  faults: list[FaultSpec] | None = None, seed: int = 1, max_s: int | None = 3600, physics: str = "v0.3"):
+                  faults: list[FaultSpec] | None = None, seed: int = 1, max_s: int | None = 3600, physics: str = "v0.3",
+                  car_seed: int | None = None):
+    """car_seed: fixes the car's parameters (one car over many trips); seed still varies the per-trip noise."""
     ts, trips, t = to_otto(trip, ambient_c, start_ect_c, max_s)
-    p = car_params(seed, 1, pd.Series(dict(displacement_l=disp_l, weight_lb=2800.0)), physics=physics)
+    p = car_params(seed if car_seed is None else car_seed, 1, pd.Series(dict(displacement_l=disp_l, weight_lb=2800.0)), physics=physics)
     p.update(overrides or {})
     gen, _, lat = simulate_car(ts, trips, p, faults or [], seed, trims_real=True, pad_wear_k=1e-9, repairs=False)
     return t.reset_index(drop=True), gen, lat

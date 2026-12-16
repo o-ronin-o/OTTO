@@ -96,3 +96,18 @@ def test_thermostat_code_is_timed_like_gm():
 def test_v02_physics_is_still_available():
     p = car_params(7, 1, STATIC, physics="v0.2")
     assert p["physics"] == "v0.2" and "v_boost" not in p and 14.0 <= p["alt_setpoint_v"] <= 14.5
+
+
+def test_texture_keeps_physics_level_and_crank():
+    from otto.texture import apply as apply_texture, make_chunks
+    rng = np.random.default_rng(0)
+    res = [np.cumsum(rng.normal(0, 0.02, 2000)) for _ in range(3)]
+    bank = dict(v=np.stack(make_chunks(res, 300)), ect=np.stack(make_chunks(res, 600, 31, detrend_s=240)))
+    n = 1800
+    df = pd.DataFrame(dict(trip_id=1, rpm=np.r_[0.0, np.full(n - 1, 1500.0)], v_batt=np.r_[10.5, np.full(n - 1, 14.0)],
+                           ect_c=np.r_[np.linspace(20, 69, 600), np.full(n - 600, 88.0)]))
+    out = apply_texture(df, bank, seed=3)
+    assert out["v_batt"].iloc[0] == 10.5                                  # crank dip untouched
+    assert abs(out["v_batt"].iloc[1:].median() - 14.0) < 0.05             # the physics keeps the level
+    assert out["v_batt"].iloc[1:].std() > 0.005
+    assert np.allclose(out["ect_c"].iloc[:600], df["ect_c"].iloc[:600])  # no hunting before the thermostat works

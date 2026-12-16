@@ -19,7 +19,7 @@ import pandas as pd
 # the shown value before the shown value changes (removes flicker between two neighbouring steps).
 PROFILES = {
     "ideal": {},
-    "carobd": {"v_batt": (2, 0.0196, 0.015), "ect_c": (1, 1.0, 0.0), "stft_pct": (1, 0.78125, 0.0),
+    "carobd": {"v_batt": (2, 0.0196, 0.015), "ect_c": (1, 1.0, 0.8), "stft_pct": (1, 0.78125, 0.0),
                "ltft_pct": (1, 0.78125, 0.0)},
     "elm327_slow": {"v_batt": (37, 0.1, 0.0), "ect_c": (37, 1.0, 0.0), "stft_pct": (1, 0.78125, 0.0),
                     "ltft_pct": (1, 0.78125, 0.0), "maf_gs": (1, 0.01, 0.0)},
