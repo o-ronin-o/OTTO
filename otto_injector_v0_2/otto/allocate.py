@@ -20,7 +20,7 @@ def car_covariates(ts: pd.DataFrame, trips: pd.DataFrame) -> dict:
                 trims_real=bool((trips["trim_source"] == "ved").mean() > 0.5))
 
 
-def allocate(cov: pd.DataFrame, healthy_frac: float, n_folds: int, seed: int) -> pd.DataFrame:
+def allocate(cov: pd.DataFrame, healthy_frac: float, n_folds: int, seed: int, faults: list[str] | None = None) -> pd.DataFrame:
     """Add block, condition ('none' or a fault type) and fold to one-row-per-car covariates."""
     rng = np.random.default_rng([seed, 1])
     c = cov.sort_values("veh_id").reset_index(drop=True)
@@ -29,7 +29,7 @@ def allocate(cov: pd.DataFrame, healthy_frac: float, n_folds: int, seed: int) ->
 
     n = len(c)
     n_healthy = int(round(healthy_frac * n))
-    faults = list(rng.permutation(list(CATALOG)))
+    faults = list(rng.permutation(list(faults or CATALOG)))
     base, extra = divmod(n - n_healthy, len(faults))
     counts = {"none": n_healthy, **{f: base + (k < extra) for k, f in enumerate(faults)}}
     # spread every condition evenly along one sequence, so any run of cars (a block) gets a near-proportional mix

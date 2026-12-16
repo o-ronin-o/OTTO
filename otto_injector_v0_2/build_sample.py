@@ -21,7 +21,8 @@ from otto import harmonize as H
 from otto import labels as LB
 from otto import report
 from otto import weather as W
-from otto.faults import CATALOG, FaultSpec
+from otto.faults import CATALOG, ORIGINAL_FAULTS, FaultSpec
+from otto.dongle import emulate
 from otto.simulate import brake_power_w, car_params, simulate_car
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -95,9 +96,14 @@ def build_car(job):
     """Stages 2-5 for one car."""
     cfg, work, out_dir, info, static_row, pad_wear_k = job
     v, seed = info["veh_id"], cfg["seed"]
-    car = pd.read_parquet(os.path.join(work, f"ts_{v}.parquet"))
-    ctrips = pd.read_parquet(os.path.join(work, f"trips_{v}.parquet")).reset_index(drop=True)
-    p = car_params(seed, v, static_row)
+    src = int(info.get("src_veh_id", v))          # replicas reuse the real VED car's driving under a new id
+    car = pd.read_parquet(os.path.join(work, f"ts_{src}.parquet"))
+    ctrips = pd.read_parquet(os.path.join(work, f"trips_{src}.parquet")).reset_index(drop=True)
+    if src != v:
+        car["veh_id"], ctrips["veh_id"] = v, v
+        car["trip_id"] = f"{v}_" + car["trip_id"].astype(str)
+        ctrips["trip_id"] = f"{v}_" + ctrips["trip_id"].astype(str)
+    p = car_params(seed, v, static_row, physics=cfg.get("physics_version", "v0.2"))
     al = cfg["allocation"]
     faults = A.make_spec(v, info["condition"], cfg["fault_progression"], al["exp_shape_frac"], seed)
     gen, trip_add, latches = simulate_car(car, ctrips, p, faults, seed, info["trims_real"], pad_wear_k)
@@ -126,6 +132,8 @@ def build_car(job):
             x["event"] == "dtc_set" and x["code"] == f.dtc and e["onset"] <= x["timestamp"] <= end for x in twin_events))
         e.update(fold=info["fold"], observable=observable[f.type], clock=f.clock, planned_onset=f.onset,
                  planned_ramp=f.ramp, shape=f.shape, tire=f.tire)
+    if cfg.get("dongle_profile"):              # what an OBD logger would record (refresh rate, step size); the
+        car = emulate(car, cfg["dongle_profile"], seed=v)   # ECU-side logic above already ran on the true values
     car = car[COLUMN_ORDER].round({"lat": 6, "lon": 6, "speed_kmh": 1, "rpm": 0, "load_pct": 1, "fuel_lph": 3,
                                    "oat_c": 1, "rel_humidity_pct": 0, "wind_kmh": 1})
     car.to_parquet(os.path.join(out_dir, "timeseries_1hz", f"car_{v}.parquet"), index=False)
@@ -153,6 +161,43 @@ def healthy_code_rates(vehicles, events):
                          for c in codes])
 
 
+def make_plan(cfg, cov):
+    """Fault / fold allocation. Replica r > 0 of real car c gets id 10000 + 10 c + r, its own condition, c's fold."""
+    al = cfg["allocation"]
+    if cfg.get("allocation_file"):
+        return pd.read_csv(os.path.join(ROOT, cfg["allocation_file"]))
+    faults = cfg.get("faults", ORIGINAL_FAULTS)
+    base = A.allocate(cov, al["healthy_frac"], al["n_folds"], cfg["seed"], faults)
+    base["src_veh_id"], base["replica"] = base["veh_id"], 0
+    plans = [base]
+    for r in range(1, int(cfg.get("replicas", 1))):
+        pr = A.allocate(cov, al["healthy_frac"], al["n_folds"], cfg["seed"] + 1000 * r, faults)
+        pr["src_veh_id"], pr["replica"] = pr["veh_id"], r
+        pr["veh_id"] = 10000 + 10 * pr["src_veh_id"] + r
+        pr["fold"] = pr["src_veh_id"].map(base.set_index("veh_id")["fold"])     # never split copies of one car
+        plans.append(pr)
+    return pd.concat(plans, ignore_index=True)
+
+
+def write_inputs_manifest(cfg, out_dir):
+    """Checksums of every input and package versions, so a dataset can be rebuilt bit for bit."""
+    import hashlib
+    import platform
+
+    def sha(path):
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for b in iter(lambda: f.read(1 << 20), b""):
+                h.update(b)
+        return h.hexdigest()
+    raw = os.path.join(ROOT, cfg["ved"]["raw_dir"])
+    files = sorted(glob.glob(os.path.join(raw, "*.7z"))) + [os.path.join(raw, cfg["ved"]["static_file"]),
+                                                             os.path.join(ROOT, cfg["weather"]["station_csv"])]
+    man = dict(config=cfg, files={os.path.relpath(f, ROOT): sha(f) for f in files if os.path.exists(f)},
+               python=platform.python_version(), numpy=np.__version__, pandas=pd.__version__)
+    json.dump(man, open(os.path.join(out_dir, "inputs.json"), "w"), indent=1)
+
+
 def main(cfg_path: str):
     t0 = time.time()
     cfg = json.load(open(cfg_path))
@@ -165,12 +210,14 @@ def main(cfg_path: str):
     print("[1/3] Harmonizing VED")
     static, cov, pad_wear_k = prepare(cfg, work)
     print("[2/3] Allocating faults")
-    al = cfg["allocation"]
-    plan = A.allocate(cov, al["healthy_frac"], al["n_folds"], cfg["seed"])
-    print(f"  {len(plan)} eligible cars: {plan['condition'].value_counts().to_dict()}")
+    plan = make_plan(cfg, cov)
+    plan.to_csv(os.path.join(out_dir, "allocation.csv"), index=False)
+    write_inputs_manifest(cfg, out_dir)
+    print(f"  {len(plan)} cars: {plan['condition'].value_counts().to_dict()}")
 
     print("[3/3] Simulating, labelling, writing")
-    jobs = [(cfg, work, out_dir, info, static.loc[info["veh_id"]], pad_wear_k) for info in plan.to_dict("records")]
+    jobs = [(cfg, work, out_dir, info, static.loc[int(info.get("src_veh_id", info["veh_id"]))], pad_wear_k)
+            for info in plan.to_dict("records")]
     with ProcessPoolExecutor(cfg.get("workers") or os.cpu_count()) as pool:
         results = []
         for r in pool.map(build_car, jobs):

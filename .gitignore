@@ -108,3 +108,14 @@ outputs/
 *.zip
 # Keep source archives that are intentionally tracked
 !docs/*.zip
+# ---------- OTTO fleet builds (validation branch) ----------
+# Big per-second files are rebuilt from config; only the small summary files are tracked.
+otto_injector_v0_2/output/fleet-v0.2-rebuild/*
+otto_injector_v0_2/output/fleet-v0.3/*
+!otto_injector_v0_2/output/fleet-v0.2-rebuild/DATASET_CARD.md
+!otto_injector_v0_2/output/fleet-v0.3/DATASET_CARD.md
+!otto_injector_v0_2/output/fleet-v0.*/episodes.csv
+!otto_injector_v0_2/output/fleet-v0.*/vehicles.csv
+!otto_injector_v0_2/output/fleet-v0.*/allocation.csv
+!otto_injector_v0_2/output/fleet-v0.*/inputs.json
+!otto_injector_v0_2/output/fleet-v0.*/healthy_code_rates.csv

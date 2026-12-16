@@ -89,7 +89,7 @@ def car_chart(path, veh, vrow, trips, ev):
     plt.close(fig)
 
 
-def zoom_chart(path, data, veh, title):
+def zoom_chart(path, data, veh, title, lean=25):
     """1 Hz view of one late-fault trip: speed and total fuel trim on separate panels."""
     car = data[(data["veh_id"] == veh) & (data["fault_level"] > 0.6)]
     if car.empty:
@@ -103,8 +103,8 @@ def zoom_chart(path, data, veh, title):
     axes[0].plot(tmin, d["speed_kmh"], color=S1, lw=1)
     _style(axes[0], "Vehicle speed (real VED)", "km/h")
     axes[1].plot(tmin, d["stft_pct"] + d["ltft_pct"], color=S2, lw=1)
-    axes[1].axhline(25, color=INK2, lw=0.6)
-    axes[1].annotate("+25 % → P0171", (0, 25), xytext=(2, 2), textcoords="offset points", fontsize=7, color=INK2)
+    axes[1].axhline(lean, color=INK2, lw=0.6)
+    axes[1].annotate(f"+{lean} % → P0171", (0, lean), xytext=(2, 2), textcoords="offset points", fontsize=7, color=INK2)
     _style(axes[1], "Total fuel trim (short + long term)", "%")
     axes[2].plot(tmin, d["ect_c"], color=S3, lw=1)
     _style(axes[2], "Coolant reading (closed-loop trims start once warm)", "°C")
@@ -128,7 +128,7 @@ def write_all(out_dir, cfg, load_car, trips, tires, windows, events, vehicles, e
     if len(vac):
         veh = vac["veh_id"].iloc[0]
         zoom_chart(os.path.join(pdir, "zoom_vacuum_leak_trip.png"), load_car(veh), veh,
-                   "Vacuum leak, one trip at 1 Hz")
+                   "Vacuum leak, one trip at 1 Hz", lean=29 if cfg.get("physics_version") == "v0.3" else 25)
     _card(out_dir, cfg, windows, events, vehicles, episodes, healthy)
 
 
@@ -139,6 +139,15 @@ def _md_table(df):
     for _, r in df.iterrows():
         lines.append("| " + " | ".join(str(r[c]) for c in cols) + " |")
     return "\n".join(lines)
+
+
+def _status(cfg):
+    if cfg.get("physics_version", "v0.2") == "v0.3":
+        return ("> Physics v0.3: coolant, 12 V, fuel-trim and tyre behaviour checked against real cars and a real engine bench, "
+                "and code rules follow GM's OBD-II monitors (see `validation/FINAL_REPORT.md` on the validation branch). "
+                f"Signals as recorded by the `{cfg.get('dongle_profile') or 'ideal'}` dongle profile. "
+                "Fault progression is still accelerated, and some fault strengths are estimates.")
+    return "> Fault progression is accelerated and the coolant, 12 V and tire models are **uncalibrated**."
 
 
 def _card(out_dir, cfg, windows, events, vehicles, episodes, healthy):
@@ -153,7 +162,7 @@ def _card(out_dir, cfg, windows, events, vehicles, episodes, healthy):
 
 Real VED driving, physics-model signals, faults injected at their cause. Seed {cfg['seed']}; same inputs give the same data.
 
-> Fault progression is accelerated and the coolant, 12 V and tire models are **uncalibrated**.
+{_status(cfg)}
 
 Cars: {len(vehicles)} ({(vehicles['condition'] == 'none').sum()} healthy). Windows: {len(windows):,}.
 

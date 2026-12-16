@@ -1,0 +1,2 @@
+folder,mode,episodes,caught_pct,caught_when_code_set_pct,alarms_before_onset_per_episode,right_system_pct,false_alarms_per_1000h,healthy_hours,median_days_before_code
+fleet-v0.3,own-car baseline,208,42.8,63.0,0.01,87.6,14.15,1484.0,0.0

@@ -1,0 +1,174 @@
+{
+ "crank_dips_1hz": [
+  10.17,
+  10.49,
+  11.07,
+  11.94,
+  12.1
+ ],
+ "warmup_bands": [
+  {
+   "lo": 0,
+   "hi": 10,
+   "n": 13,
+   "q25": 402,
+   "median": 429,
+   "q75": 458,
+   "never_pct": 15.4,
+   "sources": [
+    "kia",
+    "levin",
+    "opel"
+   ]
+  },
+  {
+   "lo": 10,
+   "hi": 20,
+   "n": 177,
+   "q25": 329,
+   "median": 366,
+   "q75": 402,
+   "never_pct": 0.6,
+   "sources": [
+    "kia",
+    "levin",
+    "opel"
+   ]
+  },
+  {
+   "lo": 20,
+   "hi": 45,
+   "n": 401,
+   "q25": 256,
+   "median": 292,
+   "q75": 329,
+   "never_pct": 0.2,
+   "sources": [
+    "brazil",
+    "carobd",
+    "kia",
+    "levin",
+    "opel"
+   ]
+  }
+ ],
+ "voltage": {
+  "carobd": {
+   "per_car_median": {
+    "carobd_etios": 13.69
+   },
+   "within_trip_std": 0.106,
+   "start_boost": 0.405,
+   "slope_per_c": -0.0154
+  },
+  "opel": {
+   "per_car_median": {
+    "opel_corsa_12": 14.1
+   },
+   "within_trip_std": 0.075,
+   "start_boost": 0.1,
+   "slope_per_c": -0.0098
+  },
+  "apmonitor": {
+   "per_car_median": {
+    "chrysler_pacifica_36": 14.2
+   },
+   "within_trip_std": 0.112,
+   "start_boost": 0.0,
+   "slope_per_c": NaN
+  },
+  "levin": {
+   "per_car_median": {
+    "levin_1": 14.22,
+    "levin_12": 14.18,
+    "levin_35": 13.7,
+    "levin_37": 14.0,
+    "levin_38": 14.0,
+    "levin_4": 12.88,
+    "levin_43": 14.2,
+    "levin_51": 13.7
+   },
+   "within_trip_std": 0.218,
+   "start_boost": 0.1,
+   "slope_per_c": 0.0006
+  },
+  "brazil": {
+   "per_car_median": {
+    "brazil_car1": 13.6,
+    "brazil_car2": 13.4,
+    "brazil_car3": 14.0
+   },
+   "within_trip_std": 0.142,
+   "start_boost": 0.0,
+   "slope_per_c": 0.0063
+  }
+ },
+ "running_coolant": {
+  "carobd": {
+   "carobd_etios": 87.0
+  },
+  "opel": {
+   "opel_corsa_12": 96.0
+  },
+  "kia": {
+   "kia_soul": 84.0
+  },
+  "apmonitor": {
+   "chrysler_pacifica_36": 89.0
+  },
+  "levin": {
+   "levin_2": 81.0,
+   "levin_43": 82.0,
+   "levin_45": 91.0,
+   "levin_47": 89.0,
+   "levin_53": 91.0
+  },
+  "brazil": {
+   "brazil_car2": 88.0,
+   "brazil_car3": 89.0
+  }
+ },
+ "fuel_trims": {
+  "carobd": {
+   "cars": {
+    "carobd_etios": {
+     "ltft_median": -0.78,
+     "ltft_iqr": 2.34,
+     "stft_std": 3.43,
+     "total_p95_abs": 7.8
+    }
+   },
+   "skipped": []
+  },
+  "opel": {
+   "cars": {
+    "opel_corsa_12": {
+     "ltft_median": 14.06,
+     "ltft_iqr": 11.72,
+     "stft_std": 10.53,
+     "total_p95_abs": 53.9
+    }
+   },
+   "skipped": []
+  },
+  "kia": {
+   "cars": {
+    "kia_soul": {
+     "ltft_median": 3.1,
+     "ltft_iqr": 1.6,
+     "stft_std": 3.11,
+     "total_p95_abs": 9.4
+    }
+   },
+   "skipped": []
+  },
+  "brazil": {
+   "cars": {},
+   "skipped": [
+    "brazil_car1",
+    "brazil_car2",
+    "brazil_car3"
+   ]
+  }
+ }
+}

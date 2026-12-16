@@ -45,7 +45,12 @@ CATALOG = {
         dtc="P0119", cause="coolant sensor connector going open-circuit",
         signals="ect_c drops to -40 for seconds while everything else is normal (sensor fault, not engine fault)",
         shows="random, increasingly frequent"),
+    "maf_sensor_drift": dict(
+        dtc="P0101", cause="contaminated MAF sensor under-reads the air (up to 30% at full severity)",
+        signals="maf_gs reads low at every load, stft_pct/ltft_pct go positive at every load (unlike a vacuum leak)",
+        shows="all loads; trims flat versus airflow"),
 }
+ORIGINAL_FAULTS = list(CATALOG)[:8]   # the eight faults of fleet-v0.2, in their original order
 CONSUMABLES = {"brake_pads": dict(dtc="BRAKE_WEAR", cause="pad material worn by braking energy",
                                   signals="hidden_pad_*_mm (no sensor until the wear indicator)",
                                   shows="city driving, hills, hard braking")}

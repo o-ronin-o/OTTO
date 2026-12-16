@@ -81,6 +81,7 @@ CYCLES = {
     "injector_leak": dict(),
     "slow_tire_leak": dict(),
     "ect_sensor_intermittent": dict(),
+    "maf_sensor_drift": dict(),
 }
 
 
@@ -107,7 +108,11 @@ def test_battery_code_self_clears():
     t2["trip_id"] += "b"
     t2.loc[0, "parked_before_s"] = 2 * 86400
     ts, tr = pd.concat([cold, warm], ignore_index=True), pd.concat([t1, t2], ignore_index=True)
-    lat = run(ts, tr, [], repairs=False)[2]
+    # v0.3 counts standby drain for at most 4 days of a gap (VED gaps are mostly logger-off time), so the low charge
+    # of a long-parked car is given directly here
+    p = car_params(7, 1, STATIC)
+    p["soc_start"] = 0.15
+    lat = simulate_car(ts, tr, p, [], 7, False, 2e-9, repairs=False)[2]
     assert any(e["code"] == "OTTO_BATT_WEAK" for e in lat.events)
     assert "OTTO_BATT_WEAK" not in lat.active
 

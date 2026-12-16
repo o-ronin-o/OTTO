@@ -1,0 +1,2 @@
+folder,mode,episodes,caught_pct,caught_when_code_set_pct,alarms_before_onset_per_episode,right_system_pct,false_alarms_per_1000h,healthy_hours,median_days_before_code
+fleet-v0.3,fleet normal,208,34.1,50.4,0.06,93.0,12.8,1484.0,-3.2

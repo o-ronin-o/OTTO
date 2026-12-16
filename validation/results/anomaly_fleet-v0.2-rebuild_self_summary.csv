@@ -1,0 +1,2 @@
+folder,mode,episodes,caught_pct,caught_when_code_set_pct,alarms_before_onset_per_episode,right_system_pct,false_alarms_per_1000h,healthy_hours,median_days_before_code
+fleet-v0.2-rebuild,own-car baseline,104,38.5,58.1,0.06,92.5,8.68,807.0,-0.8

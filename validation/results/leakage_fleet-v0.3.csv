@@ -1,0 +1,21 @@
+fault,features,pre_onset_trips,healthy_trips,cars,auc
+all faults,health signs + context,6912,3527,185,0.535
+all faults,health signs only,6912,3527,185,0.517
+alternator_weakening,health signs + context,1152,4569,22,0.54
+alternator_weakening,health signs only,1152,4569,22,0.552
+battery_aging,health signs + context,901,3107,22,0.513
+battery_aging,health signs only,901,3107,22,0.507
+cooling_degradation,health signs + context,789,3766,20,0.542
+cooling_degradation,health signs only,789,3766,20,0.533
+ect_sensor_intermittent,health signs + context,523,3084,21,0.444
+ect_sensor_intermittent,health signs only,523,3084,21,0.458
+injector_leak,health signs + context,752,3179,21,0.512
+injector_leak,health signs only,752,3179,21,0.526
+maf_sensor_drift,health signs + context,720,3452,20,0.528
+maf_sensor_drift,health signs only,720,3452,20,0.554
+slow_tire_leak,health signs + context,849,3865,21,0.433
+slow_tire_leak,health signs only,849,3865,21,0.44
+thermostat_stuck_open,health signs + context,610,3074,18,0.511
+thermostat_stuck_open,health signs only,610,3074,18,0.503
+vacuum_leak,health signs + context,616,3517,20,0.543
+vacuum_leak,health signs only,616,3517,20,0.555

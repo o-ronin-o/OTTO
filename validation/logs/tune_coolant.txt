@@ -1,0 +1,32 @@
+carobd thermostat from tune half: 86.0
+opel thermostat from tune half: 95.0
+kia thermostat from tune half: 84.0
+{'hcf': 0.22, 'mass': 0.7, 'loss': 17.64}
+{'hcf': 0.22, 'mass': 0.85, 'loss': 15.55}
+{'hcf': 0.22, 'mass': 1.0, 'loss': 26.67}
+{'hcf': 0.22, 'mass': 1.2, 'loss': 48.77}
+{'hcf': 0.26, 'mass': 0.7, 'loss': 31.46}
+{'hcf': 0.26, 'mass': 0.85, 'loss': 17.91}
+{'hcf': 0.26, 'mass': 1.0, 'loss': 14.61}
+{'hcf': 0.26, 'mass': 1.2, 'loss': 25.63}
+{'hcf': 0.3, 'mass': 0.7, 'loss': 40.98}
+{'hcf': 0.3, 'mass': 0.85, 'loss': 28.82}
+{'hcf': 0.3, 'mass': 1.0, 'loss': 18.1}
+{'hcf': 0.3, 'mass': 1.2, 'loss': 15.21}
+{'hcf': 0.34, 'mass': 0.7, 'loss': 53.97}
+{'hcf': 0.34, 'mass': 0.85, 'loss': 37.44}
+{'hcf': 0.34, 'mass': 1.0, 'loss': 26.23}
+{'hcf': 0.34, 'mass': 1.2, 'loss': 15.42}
+carobd per-car heat share: 0.28
+opel per-car heat share: 0.28
+kia per-car heat share: 0.22
+      car                             setting  trips  rmse_c  warmup_err_pct  warmup_abs_err_pct  end_temp_diff_c  reached_real  reached_sim
+0  carobd             before (fleet defaults)     33    4.10            -3.8                 7.9             3.08            33           33
+1  carobd       shared tuned + own thermostat     33    2.34            14.6                15.6            -0.81            33           33
+2  carobd  own thermostat + own warm-up speed     33    2.14             3.8                 6.5            -0.66            33           33
+3    opel             before (fleet defaults)     80    6.42           -11.9                12.4            -6.67            80           78
+4    opel       shared tuned + own thermostat     80    3.27            -0.6                 5.7            -1.66            80           78
+5    opel  own thermostat + own warm-up speed     80    3.86            -6.2                 8.4            -1.58            80           78
+6     kia             before (fleet defaults)      4    8.48             4.8                14.4             6.54             4            4
+7     kia       shared tuned + own thermostat      4    3.45            20.6                20.6             0.67             4            4
+8     kia  own thermostat + own warm-up speed      4    3.71            43.0                43.0             0.15             4            4

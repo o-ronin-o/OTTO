@@ -63,6 +63,7 @@ def _make_applied_fault(
         fault_type=fault_type,
         onset_s=onset_s,
         end_s=end_s,
+        severity=severity_end,      # AppliedFault gained a required `severity` after this test was written
         severity_start=severity_start,
         severity_end=severity_end,
         progression=progression,

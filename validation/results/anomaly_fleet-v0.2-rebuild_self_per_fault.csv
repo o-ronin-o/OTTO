@@ -1,0 +1,9 @@
+fault_type,episodes,caught_pct,code_set,caught_when_code_set_pct,right_system_pct,median_days_before_code,caught_before_code_pct
+alternator_weakening,13,53.8,10,70.0,85.7,15.7,71.4
+battery_aging,13,46.2,12,50.0,100.0,-13.8,50.0
+cooling_degradation,13,7.7,2,0.0,100.0,,
+ect_sensor_intermittent,13,53.8,12,58.3,85.7,-12.1,28.6
+injector_leak,13,46.2,5,100.0,100.0,12.1,100.0
+slow_tire_leak,13,46.2,13,46.2,100.0,-5.5,16.7
+thermostat_stuck_open,13,23.1,2,100.0,100.0,-12.0,0.0
+vacuum_leak,13,30.8,6,50.0,75.0,-13.1,33.3
